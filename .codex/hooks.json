@@ -1,0 +1,52 @@
+{
+  "description": "MONEYFY Flutter checks, shell protection and RTK suggestions.",
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$(git rev-parse --show-toplevel)/.codex/hooks/moneyfy.py\" baseline",
+            "commandWindows": "python (Join-Path (git rev-parse --show-toplevel) \".codex/hooks/moneyfy.py\") baseline",
+            "timeout": 10,
+            "statusMessage": "Recording MONEYFY Dart changes"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$(git rev-parse --show-toplevel)/.codex/hooks/moneyfy.py\" verify",
+            "commandWindows": "python (Join-Path (git rev-parse --show-toplevel) \".codex/hooks/moneyfy.py\") verify",
+            "timeout": 125,
+            "statusMessage": "Checking MONEYFY Flutter changes"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "^Bash$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$(git rev-parse --show-toplevel)/.codex/hooks/moneyfy.py\" protect",
+            "commandWindows": "python (Join-Path (git rev-parse --show-toplevel) \".codex/hooks/moneyfy.py\") protect",
+            "timeout": 5,
+            "statusMessage": "Checking MONEYFY shell command"
+          },
+          {
+            "type": "command",
+            "command": "python3 \"$(git rev-parse --show-toplevel)/.codex/hooks/moneyfy.py\" rtk",
+            "commandWindows": "python (Join-Path (git rev-parse --show-toplevel) \".codex/hooks/moneyfy.py\") rtk",
+            "timeout": 5,
+            "statusMessage": "Checking RTK output reduction"
+          }
+        ]
+      }
+    ]
+  }
+}

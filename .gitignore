@@ -1,0 +1,84 @@
+# Miscellaneous
+*.class
+*.log
+*.pyc
+*.swp
+.DS_Store
+.codex-tools/
+.superpowers/
+.worktrees/
+.atom/
+.build/
+.buildlog/
+.history
+.svn/
+.swiftpm/
+migrate_working_dir/
+
+# IntelliJ related
+*.iml
+*.ipr
+*.iws
+.idea/
+
+# The .vscode folder contains launch configuration and tasks you configure in
+# VS Code which you may wish to be included in version control, so this line
+# is commented out by default.
+#.vscode/
+
+# Flutter/Dart/Pub related
+**/doc/api/
+**/ios/Flutter/.last_build_id
+.dart_tool/
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+/build/
+/coverage/
+
+# Local app configuration
+config.json
+assets/config.json
+*.env.json
+.env
+.env.*
+!.env.example
+supabase/.temp/
+
+# Separate local workspace/repository
+Moneyfy_Reddit/
+
+# Externalized stock embedding research workspace
+tools/stock_embeddings_repro/
+
+# Large local ML/data artifacts
+*.npy
+*.npz
+*.parquet
+*.feather
+*.pkl
+*.joblib
+*.pt
+*.pth
+*.onnx
+.conda-env/
+
+# Symbolication related
+app.*.symbols
+
+# Obfuscation related
+app.*.map.json
+
+# Android Studio will place build artifacts here
+/android/app/debug
+/android/app/profile
+/android/app/release
+
+# iOS/macOS dependency artifacts
+ios/Pods/
+macos/Pods/
+DerivedData/
+
+# Personal MONEYFY MCP session
+tools/moneyfy-mcp/.session.json
+tools/moneyfy-mcp/.bridge.json
