@@ -91,4 +91,4 @@ jobs:
           merge-multiple: true
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" packages/* --repo "$GITHUB_REPOSITORY" --verify-tag --title "MONEYFY $GITHUB_REF_NAME" --notes "Android APK, Windows x64, Linux x64, macOS Apple Silicon. macOS 앱은 Apple 공증 전 빌드입니다."
+        run: gh release create "$GITHUB_REF_NAME" packages/* --repo "$GITHUB_REPOSITORY" --verify-tag --draft --title "MONEYFY $GITHUB_REF_NAME" --notes "Android APK, Windows x64, Linux x64, macOS Apple Silicon. macOS 앱은 Apple 공증 전 빌드입니다."
