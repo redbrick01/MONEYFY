@@ -31,7 +31,7 @@ enum UpdatePackage {
 
 typedef AppRelease = ({String version, Uri? downloadUri});
 
-const _repository = 'redbrick01/Moneyfi';
+const _repository = 'redbrick01/MONEYFY';
 final _releaseTag = RegExp(
   r'^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-build\.(0|[1-9][0-9]*))?$',
 );

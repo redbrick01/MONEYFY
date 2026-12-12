@@ -4,11 +4,11 @@
 
 투자 자산과 현금 계좌를 한곳에서 관리하는 포트폴리오 앱입니다. 매수·매도와 입출금을 기록하면 보유 수량, 원가, 실현손익, 현금 잔액에 반영됩니다. 일별 스냅샷으로 과거의 자산 구성도 다시 볼 수 있습니다.
 
-**[Moneyfy 앱 다운로드](https://fast-harp-jzo6rrz.tmp.now/)** · [GitHub 릴리스 노트](https://github.com/redbrick01/Moneyfi/releases)
+**[MONEYFY 설치 파일 및 릴리스 노트](https://github.com/redbrick01/MONEYFY/releases)**
 
 ## 내 기기에 설치하기
 
-다운로드 페이지에서 운영체제를 선택하면 최신 릴리스의 설치 파일과 설치 방법이 표시됩니다. 파일을 직접 찾으려면 [최신 릴리스의 Assets](https://github.com/redbrick01/Moneyfi/releases/latest)를 여세요.
+첫 정식 릴리스가 게시되면 위 링크에서 운영체제에 맞는 설치 파일을 받을 수 있습니다. 다운로드 페이지와 앱의 My 탭은 모두 이 저장소의 최신 정식 릴리스를 조회합니다.
 
 | 기기 | 설치 파일 | 설치 방법 |
 | --- | --- | --- |

@@ -29,7 +29,7 @@ void main() {
       final client = MockClient((request) async {
         expect(
           request.url.toString(),
-          'https://api.github.com/repos/redbrick01/Moneyfi/releases/latest',
+          'https://api.github.com/repos/redbrick01/MONEYFY/releases/latest',
         );
         return http.Response(_releaseBody(package.fileName), 200);
       });
@@ -37,7 +37,7 @@ void main() {
       expect(release?.version, '12.10.3');
       expect(
         release?.downloadUri.toString(),
-        'https://github.com/redbrick01/Moneyfi/releases/download/v12.10.3/${package.fileName}',
+        'https://github.com/redbrick01/MONEYFY/releases/download/v12.10.3/${package.fileName}',
       );
     }
   });
@@ -54,7 +54,7 @@ void main() {
     expect(release?.version, '1.0.0-build.4');
     expect(
       release?.downloadUri?.path,
-      '/redbrick01/Moneyfi/releases/download/v1.0.0-build.4/moneyfy-macos-arm64.zip',
+      '/redbrick01/MONEYFY/releases/download/v1.0.0-build.4/moneyfy-macos-arm64.zip',
     );
   });
 

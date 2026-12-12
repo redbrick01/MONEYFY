@@ -12,7 +12,10 @@ const detected = /iPhone|iPad|iPod/.test(userAgent) || (/Mac/.test(userAgent) &&
 let current = platforms.find(platform => platform.name === detected);
 let assets = [];
 let state = 'loading';
-const releaseUrl = 'https://github.com/redbrick01/Moneyfi/releases';
+const repository = 'redbrick01/MONEYFY';
+const releaseUrl = 'https://github.com/' + repository + '/releases';
+const releaseTag = /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-build\.(0|[1-9]\d*))?$/;
+let tag;
 
 function updatePackage() {
   byId('format').textContent = current.format;
@@ -20,12 +23,12 @@ function updatePackage() {
   byId('detail').textContent = current.detail;
   byId('guide').hidden = !current.guide;
   byId('instructions').textContent = current.guide || '';
-  const asset = assets.find(item => item.name === current.file);
+  const asset = current.file && assets.find(item => item?.name === current.file && item.state === 'uploaded');
   const fallback = state === 'error' && current.file;
   const action = document.createElement(asset || fallback ? 'a' : 'span');
   if (asset || fallback) {
     action.className = 'primary';
-    action.href = asset ? asset.browser_download_url : releaseUrl;
+    action.href = asset ? releaseUrl + '/download/' + tag + '/' + current.file : releaseUrl;
     action.textContent = asset ? current.name + ' 다운로드' : '릴리스에서 확인';
   } else {
     action.className = 'state';
@@ -54,13 +57,17 @@ updatePackage();
 
 async function loadRelease() {
   try {
-    const response = await fetch('https://api.github.com/repos/redbrick01/Moneyfi/releases/latest');
+    const response = await fetch('https://api.github.com/repos/' + repository + '/releases/latest');
     if (response.status === 404) {
       state = 'empty';
       byId('status').textContent = '첫 릴리스 준비 중';
     } else {
       if (!response.ok) throw new Error('Release lookup failed');
       const release = await response.json();
+      if (release.draft !== false || release.prerelease !== false ||
+          typeof release.tag_name !== 'string' || !releaseTag.test(release.tag_name) ||
+          !Array.isArray(release.assets)) throw new Error('Invalid release');
+      tag = release.tag_name;
       assets = release.assets;
       state = 'ready';
       byId('status').textContent = '최신 버전 · ' + release.tag_name;

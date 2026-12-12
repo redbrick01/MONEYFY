@@ -317,7 +317,7 @@ My에서 **코어 데이터 가져오기**를 선택하면 수동 동기화를 �
 | 구분 | 운영 방식 |
 |---|---|
 | 다운로드 페이지 | 기존 다운로드 페이지를 재사용한다. Vercel의 [Root Directory](https://vercel.com/docs/builds/configure-a-build)를 `distribution`으로 지정하고 정적 배포 설정을 적용한다. |
-| 설치 파일 및 변경 이력 | GitHub Releases에 버전별 설치 파일, 변경 사항, 설치 시 유의 사항을 게시한다. 소스 저장소를 비공개로 유지할 경우 설치 파일과 릴리스 노트만 담는 공개 배포 저장소를 별도로 운영한다. |
+| 설치 파일 및 변경 이력 | 공개 저장소 [redbrick01/MONEYFY의 Releases](https://github.com/redbrick01/MONEYFY/releases)에 버전별 설치 파일, 변경 사항, 설치 시 유의 사항을 게시한다. |
 | 빌드 | GitHub Actions 워크플로에서 버전 태그를 기준으로 운영체제별 설치 파일을 만든다. |
 | 버전 확인 | 웹페이지와 앱의 업데이트 서비스가 동일한 배포 저장소의 [최신 정식 릴리스](https://docs.github.com/en/rest/releases/releases#get-the-latest-release)를 조회한다. |
 | 계정과 자산 데이터 | 기존 Supabase 계정과 동기화를 사용한다. 다운로드 페이지는 로그인이나 계좌·거래 정보 입력을 요구하지 않는다. |
