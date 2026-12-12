@@ -8281,8 +8281,7 @@ class AppDatabase extends _$AppDatabase {
   });
 
   Future<void> _archiveReviewsBeforeReplacement(String? owner) async {
-    if (owner == null ||
-        (await (select(dailyInvestmentReviews)..limit(1)).get()).isEmpty) {
+    if ((await (select(dailyInvestmentReviews)..limit(1)).get()).isEmpty) {
       return;
     }
     await customStatement(
@@ -8290,7 +8289,8 @@ class AppDatabase extends _$AppDatabase {
     );
     await customStatement(
       'INSERT OR REPLACE INTO local_review_archives (owner, backup) VALUES (?, ?)',
-      [owner, await exportReviewBackup(owner)],
+      // Unowned legacy entries must never be restored into a signed-in account.
+      [owner ?? 'unassigned:${_uuid.v4()}', await exportReviewBackup(owner)],
     );
   }
 
@@ -8477,7 +8477,7 @@ class AppDatabase extends _$AppDatabase {
       FROM holdings h
       INNER JOIN assets a ON a.id = h.asset_id
 	      WHERE h.deleted_at IS NULL
-	        AND a.deleted_at IS NULL
+	        AND a.deleted_at IS NULL AND a.closed_at IS NULL
 	        AND h.hidden = 0
 	        AND a.hidden = 0
 	        AND h.quantity > 0

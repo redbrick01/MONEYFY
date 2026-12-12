@@ -4,8 +4,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:moneyfy/components/headers/detail_header_card.dart';
-import 'package:moneyfy/components/icons/app_icon.dart';
-import 'package:moneyfy/components/icons/app_icon_button.dart';
 import 'package:moneyfy/components/panels/app_inner_panel.dart';
 import 'package:moneyfy/components/chips/delta_chip.dart';
 import 'package:moneyfy/components/rows/transaction_row.dart';
@@ -34,7 +32,6 @@ class _SnapshotDetailPageState extends State<SnapshotDetailPage> {
   bool _loadFailed = false;
   List<SnapshotTransactionRecord> _currentTransactions = const [];
   List<SnapshotCashTransactionRecord> _currentCashTransactions = const [];
-  String _note = '';
   DailyPortfolioSnapshot? _previousSnapshot;
   double? _previousDayTotalValue;
   Map<String, SnapshotDisplayItem> _previousItemByAssetKey = const {};
@@ -70,7 +67,6 @@ class _SnapshotDetailPageState extends State<SnapshotDetailPage> {
     _currentItems = pageData.currentItems;
     _currentTransactions = pageData.currentTransactions;
     _currentCashTransactions = pageData.currentCashTransactions;
-    _note = pageData.note;
     _previousSnapshot = pageData.previousSnapshot;
     _previousDayTotalValue = pageData.previousDayTotalValue;
     _previousItemByAssetKey = pageData.previousItemByAssetKey;
@@ -102,23 +98,14 @@ class _SnapshotDetailPageState extends State<SnapshotDetailPage> {
     final itemsFuture = db.fetchPortfolioSnapshotItemsByDates(dates);
     final holdingsFuture = db.fetchPortfolioSnapshotHoldingItemsByDates(dates);
     final cashFuture = db.fetchPortfolioSnapshotCashAccountsByDates(dates);
-    final noteFuture = db.fetchSnapshotNote(snapshotDate);
     final transactionsFuture = db.fetchTransactionsForDate(snapshotDate);
     final cashTransactionsFuture = db.fetchCashTransactionsForDate(
       snapshotDate,
     );
-    final (
-      items,
-      holdings,
-      cash,
-      note,
-      transactions,
-      cashTransactions,
-    ) = await (
+    final (items, holdings, cash, transactions, cashTransactions) = await (
       itemsFuture,
       holdingsFuture,
       cashFuture,
-      noteFuture,
       transactionsFuture,
       cashTransactionsFuture,
     ).wait;
@@ -160,7 +147,6 @@ class _SnapshotDetailPageState extends State<SnapshotDetailPage> {
       currentCashTransactions: cashTransactions
           .where(visibility.includesCashTransaction)
           .toList(),
-      note: note,
       previousSnapshot: previousSnapshot,
       previousDayTotalValue: previousDayTotalValue,
       previousItemByAssetKey: previousItems,
@@ -199,46 +185,6 @@ class _SnapshotDetailPageState extends State<SnapshotDetailPage> {
     } finally {
       _isNavigatingSnapshot = false;
     }
-  }
-
-  Future<void> _editNote() async {
-    final controller = TextEditingController(text: _note);
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: Text(_note.trim().isEmpty ? '메모 작성' : '메모 수정'),
-          content: TextField(
-            controller: controller,
-            maxLines: 5,
-            minLines: 3,
-            decoration: const InputDecoration(hintText: '스냅샷 메모를 입력하세요'),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('취소'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('저장'),
-            ),
-          ],
-        );
-      },
-    );
-
-    if (saved != true) return;
-
-    final note = controller.text.trim();
-    await AppDatabase.instance.saveSnapshotNote(
-      snapshotDate: _currentSnapshot.snapshotDate,
-      note: note,
-    );
-    if (!mounted) return;
-    setState(() {
-      _note = note;
-    });
   }
 
   @override
@@ -434,8 +380,6 @@ class _SnapshotDetailPageState extends State<SnapshotDetailPage> {
                       assetTransactions: _currentTransactions,
                       cashTransactions: _currentCashTransactions,
                     ),
-                    const SizedBox(height: 16),
-                    _SnapshotNoteCard(note: _note, onEdit: _editNote),
                   ],
                 ),
               ),
@@ -452,7 +396,6 @@ class _SnapshotAuxiliaryData {
     required this.currentItems,
     required this.currentTransactions,
     required this.currentCashTransactions,
-    required this.note,
     required this.previousSnapshot,
     required this.previousDayTotalValue,
     required this.previousItemByAssetKey,
@@ -461,7 +404,6 @@ class _SnapshotAuxiliaryData {
   final List<SnapshotDisplayItem> currentItems;
   final List<SnapshotTransactionRecord> currentTransactions;
   final List<SnapshotCashTransactionRecord> currentCashTransactions;
-  final String note;
   final DailyPortfolioSnapshot? previousSnapshot;
   final double? previousDayTotalValue;
   final Map<String, SnapshotDisplayItem> previousItemByAssetKey;
@@ -627,44 +569,6 @@ class _SnapshotCashTransactionRow extends StatelessWidget {
       amountText: _formatSnapshotMoney(
         double.tryParse(transaction.amount) ?? 0,
         transaction.currencyCode,
-      ),
-    );
-  }
-}
-
-class _SnapshotNoteCard extends StatelessWidget {
-  const _SnapshotNoteCard({required this.note, required this.onEdit});
-
-  final String note;
-  final VoidCallback onEdit;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final hasNote = note.trim().isNotEmpty;
-
-    return MoneyfySectionCard(
-      title: '메모',
-      trailing: AppIconButton(
-        tooltip: hasNote ? '메모 수정' : '메모 추가',
-        onPressed: onEdit,
-        icon: hasNote ? AppIconName.edit : AppIconName.add,
-        color: Theme.of(context).colorScheme.onSurfaceVariant,
-      ),
-      headerBottomSpacing: 8,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            hasNote ? note : '메모를 추가해 보세요',
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: hasNote
-                  ? context.colors.neutralText
-                  : context.colors.neutralTextMuted,
-              height: 1.5,
-            ),
-          ),
-        ],
       ),
     );
   }

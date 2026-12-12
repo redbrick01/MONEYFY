@@ -3,21 +3,14 @@ import 'package:moneyfy/features/portfolio/models/market_snapshot.dart';
 
 abstract final class MoneyfyRouteNames {
   static const home = 'home';
+  static const dailyRecords = 'dailyRecords';
   static const portfolio = 'portfolio';
   static const transactions = 'transactions';
-  static const analysis = 'analysis';
-  static const statistics = 'statistics';
   static const my = 'my';
 
   static const assetDetail = 'assetDetail';
   static const holdingDetail = 'holdingDetail';
   static const cashAccountDetail = 'cashAccountDetail';
-
-  static const portfolioDiagnosis = 'portfolioDiagnosis';
-  static const investmentPerformance = 'investmentPerformance';
-  static const dividendInterest = 'dividendInterest';
-  static const equityResearch = 'equityResearch';
-  static const redditPostSummaries = 'redditPostSummaries';
 
   static const login = 'login';
   static const signup = 'signup';
@@ -39,7 +32,6 @@ abstract final class MoneyfyRouteNames {
       MoneyfyRoutePaths.home => home,
       MoneyfyRoutePaths.portfolio => portfolio,
       MoneyfyRoutePaths.transactions => transactions,
-      MoneyfyRoutePaths.analysis => analysis,
       MoneyfyRoutePaths.my => my,
       _ => home,
     };
@@ -48,30 +40,16 @@ abstract final class MoneyfyRouteNames {
 
 abstract final class MoneyfyRoutePaths {
   static const home = '/';
+  static const dailyRecords = '/daily-records';
   static const portfolio = '/portfolio';
   static const transactions = '/transactions';
-  static const analysis = '/analysis';
-  static const statistics = '/analysis/statistics';
-  static const legacyStatistics = '/statistics';
   static const my = '/my';
 
-  static const shellTabPaths = <String>[
-    home,
-    portfolio,
-    transactions,
-    analysis,
-    my,
-  ];
+  static const shellTabPaths = <String>[home, portfolio, transactions, my];
 
   static const assetDetailPattern = '/assets/:assetId';
   static const holdingDetailPattern = '/holdings/:holdingId';
   static const cashAccountDetailPattern = '/cash-accounts/:holdingId';
-
-  static const portfolioDiagnosis = '/analysis/portfolio-diagnosis';
-  static const investmentPerformance = '/analysis/investment-performance';
-  static const dividendInterest = '/analysis/dividend-interest';
-  static const equityResearch = '/analysis/equity-research';
-  static const redditPostSummaries = '/analysis/reddit-post-summaries';
 
   static const login = '/login';
   static const signup = '/signup';
@@ -184,10 +162,6 @@ abstract final class MoneyfyRoutePaths {
 
   static String cashTransactionEdit(int transactionId) =>
       '/cash-transactions/$transactionId/edit';
-
-  static String equityResearchForTicker(String ticker) {
-    return _withQuery(equityResearch, {'ticker': ticker.trim().toUpperCase()});
-  }
 
   static String _withOptionalQuery(String path, String key, String? value) {
     if (value == null || value.isEmpty) {

@@ -132,7 +132,6 @@ Future<MarketSearchResult?> verifyMarketSymbol({
 
     final snapshot = await MarketDataService.instance.fetchSnapshot(
       lookupHolding,
-      includeFundComponents: false,
     );
     final currentPrice = snapshot.currentPriceValue;
     if (snapshot.exchangeNotFound ||

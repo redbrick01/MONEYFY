@@ -95,12 +95,11 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
   late final TextEditingController amountController;
   late final TextEditingController quantityController;
   late final TextEditingController buyFxRateController;
-  late final TextEditingController realizedProfitController;
   late final TextEditingController searchController;
   int? selectedHoldingId;
   int? selectedIncomeAccount;
-  late bool includeInCalculations;
-  late bool useManualRealizedProfit;
+  // Legacy records retain their original ledger treatment on edit.
+  bool get includeInCalculations => widget.item?.includeInCalculations ?? true;
   bool isSaving = false;
   String? searchMessage;
   MarketSearchResult? _selectedMarketResult;
@@ -120,7 +119,6 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
       amountController,
       quantityController,
       buyFxRateController,
-      realizedProfitController,
     ])
       controller: FocusNode(),
   };
@@ -153,15 +151,6 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
           ? ''
           : ThousandsInputFormatter.format(_numberText(item!.fxRate!)),
     );
-    realizedProfitController = TextEditingController(
-      text:
-          item?.realizedProfitSource == 'manual' &&
-              item?.realizedProfitAmount != null
-          ? ThousandsInputFormatter.format(
-              _numberText(item!.realizedProfitAmount!),
-            )
-          : '',
-    );
     searchController = TextEditingController();
     amountController.addListener(_handlePreviewInputChanged);
     quantityController.addListener(_handlePreviewInputChanged);
@@ -170,8 +159,6 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
     if (item != null && _incomeTransactionTypes.contains(item.type.trim())) {
       selectedIncomeAccount = item.counterpartyHoldingId?.abs() ?? 0;
     }
-    includeInCalculations = item?.includeInCalculations ?? true;
-    useManualRealizedProfit = item?.realizedProfitSource == 'manual';
     _assetsFuture = _loadAssets();
   }
 
@@ -210,7 +197,6 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
     amountController.dispose();
     quantityController.dispose();
     buyFxRateController.dispose();
-    realizedProfitController.dispose();
     searchController.dispose();
     super.dispose();
   }
@@ -283,17 +269,6 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
     );
   }
 
-  InputValidationResult<double>? _validateManualRealizedProfit() {
-    if (typeController.text.trim() != '매도' || !useManualRealizedProfit) {
-      return null;
-    }
-    return MoneyfyInputValidators.decimal(
-      realizedProfitController.text,
-      fieldName: '실현손익',
-      allowNegative: true,
-    );
-  }
-
   String? _sellQuantityError(HoldingItem? holding, double? requested) {
     if (!includeInCalculations ||
         holding == null ||
@@ -355,7 +330,6 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
       allowZero: false,
     );
     final fxValidation = _validateBuyFxRate(displayedHolding);
-    final realizedProfitValidation = _validateManualRealizedProfit();
     final errors = <TextEditingController, String>{
       dateController: ?dateValidation.message,
       amountController: ?amountValidation.message,
@@ -366,7 +340,6 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
                 ? _sellQuantityError(displayedHolding, quantityValidation.value)
                 : null)),
       buyFxRateController: ?fxValidation?.message,
-      realizedProfitController: ?realizedProfitValidation?.message,
     };
     if (errors.isNotEmpty) {
       _showInputErrors(errors);
@@ -392,18 +365,6 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
         dateController.text = dateValidation.value!;
         amountController.text = displayAmount;
       });
-    }
-
-    final manualRealizedProfitAmount = realizedProfitValidation?.value;
-    if (manualRealizedProfitAmount != null) {
-      final realizedProfitText = ThousandsInputFormatter.format(
-        _numberText(manualRealizedProfitAmount),
-      );
-      if (realizedProfitController.text.trim() != realizedProfitText) {
-        setState(() {
-          realizedProfitController.text = realizedProfitText;
-        });
-      }
     }
 
     setState(() {
@@ -512,7 +473,6 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
             amount: amountText,
             quantity: quantityText,
             includeInCalculations: includeInCalculations,
-            manualRealizedProfitAmount: manualRealizedProfitAmount,
             tradeFxRate: tradeFxRate,
           );
         }
@@ -536,11 +496,8 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
             quantityValue: item.quantityValue,
             grossAmount: item.grossAmount,
             cashFlowAmount: item.cashFlowAmount,
-            realizedProfitAmount:
-                manualRealizedProfitAmount ?? item.realizedProfitAmount,
-            realizedProfitSource: manualRealizedProfitAmount == null
-                ? 'auto'
-                : 'manual',
+            realizedProfitAmount: item.realizedProfitAmount,
+            realizedProfitSource: item.realizedProfitSource,
             fxRate: tradeFxRate,
             counterpartyHoldingId: -(incomeAccountId ?? 0),
             ledgerEventId: item.ledgerEventId,
@@ -1319,11 +1276,9 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
             : null;
         final defaultIncomeAccount = settlementCash?.id?.abs();
         final incomeAccountId = isIncome && includeInCalculations
-            ? isDividend
-                  ? widget.item?.type.trim() == '배당'
-                        ? widget.item?.counterpartyHoldingId?.abs() ?? 0
-                        : defaultIncomeAccount ?? 0
-                  : selectedIncomeAccount ?? defaultIncomeAccount
+            ? selectedIncomeAccount ??
+                  defaultIncomeAccount ??
+                  (isDividend ? 0 : null)
             : null;
         final incomeAccount = incomeAccountOptions
             .where((option) => option.value == incomeAccountId)
@@ -1462,11 +1417,11 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
                 assetName: incomeAccount.assetName,
                 details: incomeAccount.subtitle ?? '',
                 alignRight: true,
-                canSelect: !isDividend,
+                canSelect: true,
               ),
             );
             cash = (
-              summary: isDividend ? summary : incomeField(trigger: summary),
+              summary: incomeField(trigger: summary),
               equation: _dividendDepositEquation(
                 dividendAccount,
                 currentHolding,
@@ -1516,49 +1471,28 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
                   ? holdingOptions.isNotEmpty || _selectedMarketResult != null
                   : currentHolding != null),
           children: [
-            if (!widget.assetBuyMode && fixed == null && !isDividendEntry)
+            if (!widget.assetBuyMode && fixed == null && showsTypePicker)
               MoneyfyFormSection(
-                title: showsTypePicker ? '거래 설정' : null,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (showsTypePicker) ...[
-                      MoneyfyChoiceWrap<String>(
-                        options: [
-                          for (final type in _transactionTypes)
-                            if (type != '이자' || canSelectInterest) type,
-                        ],
-                        value: transactionType,
-                        labelBuilder: (type) => type,
-                        onChanged: (value) {
-                          setState(() {
-                            typeController.text = value;
-                            if (value == '배당' &&
-                                _selectedMarketResult != null) {
-                              _selectedMarketResult = null;
-                              selectedMarketAssetId = null;
-                              searchController.clear();
-                              searchMessage = null;
-                            }
-                            _inputErrors.remove(quantityController);
-                            _inputErrors.remove(realizedProfitController);
-                          });
-                        },
-                      ),
-                      SizedBox(
-                        height: context.spacing.sm + context.spacing.xs / 4,
-                      ),
-                    ],
-                    _CalculationToggle(
-                      value: includeInCalculations,
-                      onChanged: (value) {
-                        setState(() {
-                          includeInCalculations = value;
-                          _inputErrors.remove(quantityController);
-                        });
-                      },
-                    ),
+                title: '거래 설정',
+                child: MoneyfyChoiceWrap<String>(
+                  options: [
+                    for (final type in _transactionTypes)
+                      if (type != '이자' || canSelectInterest) type,
                   ],
+                  value: transactionType,
+                  labelBuilder: (type) => type,
+                  onChanged: (value) {
+                    setState(() {
+                      typeController.text = value;
+                      if (value == '배당' && _selectedMarketResult != null) {
+                        _selectedMarketResult = null;
+                        selectedMarketAssetId = null;
+                        searchController.clear();
+                        searchMessage = null;
+                      }
+                      _inputErrors.remove(quantityController);
+                    });
+                  },
                 ),
               ),
             if (fixed != null)
@@ -1642,13 +1576,7 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
                       if (includeInCalculations &&
                           isIncome &&
                           !showsIncomeDeposit)
-                        if (isDividend)
-                          Text(
-                            incomeAccount?.title ?? '입금 계좌 없음',
-                            style: context.typography.meta,
-                          )
-                        else
-                          incomeField(),
+                        incomeField(),
                       if (widget.item == null && canSelectInstrument) ...[
                         if (_selectedMarketResult == null)
                           SizedBox(height: context.spacing.sm),
@@ -1770,99 +1698,12 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
                         ),
                       ),
                   ],
-                  if (isSell)
-                    _RealizedProfitInput(
-                      manualField: useManualRealizedProfit
-                          ? _inputField(
-                              realizedProfitController,
-                              '실현손익 금액',
-                              unit: currencyCode,
-                              groupThousands: true,
-                              keyboardType:
-                                  const TextInputType.numberWithOptions(
-                                    signed: true,
-                                    decimal: true,
-                                  ),
-                            )
-                          : null,
-                      onModeChanged: (value) {
-                        setState(() {
-                          useManualRealizedProfit = value;
-                          _inputErrors.remove(realizedProfitController);
-                        });
-                      },
-                    ),
                 ],
               ),
             ),
           ],
         );
       },
-    );
-  }
-}
-
-class _CalculationToggle extends StatelessWidget {
-  const _CalculationToggle({required this.value, required this.onChanged});
-
-  final bool value;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return SwitchListTile.adaptive(
-      value: value,
-      onChanged: onChanged,
-      contentPadding: EdgeInsets.zero,
-      title: Text(
-        '포트폴리오 계산에 반영',
-        style: Theme.of(context).textTheme.titleMedium,
-      ),
-      subtitle: Text(
-        value ? '보유 수량, 평단, 현금 흐름에 반영됩니다.' : '거래 내역에만 기록되고 현재 포트폴리오는 변하지 않습니다.',
-      ),
-    );
-  }
-}
-
-class _RealizedProfitInput extends StatelessWidget {
-  const _RealizedProfitInput({
-    required this.manualField,
-    required this.onModeChanged,
-  });
-
-  final Widget? manualField;
-  final ValueChanged<bool> onModeChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(
-        bottom: context.spacing.sm + context.spacing.xs / 4,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Wrap(
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              if (manualField == null)
-                Text(
-                  '실현손익 자동 계산',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: context.colors.neutralTextMuted,
-                    fontWeight: AppFontWeights.semibold,
-                  ),
-                ),
-              TextButton(
-                onPressed: () => onModeChanged(manualField == null),
-                child: Text(manualField == null ? '직접 입력' : '자동 계산으로 되돌리기'),
-              ),
-            ],
-          ),
-          ?manualField,
-        ],
-      ),
     );
   }
 }

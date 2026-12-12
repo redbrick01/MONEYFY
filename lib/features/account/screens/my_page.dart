@@ -2,7 +2,6 @@ import 'package:moneyfy/features/account/widgets/app_update_setting.dart';
 import 'package:moneyfy/features/account/widgets/monthly_pivot_setting.dart';
 import 'package:moneyfy/utils/monthly_pivot.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:moneyfy/components/buttons/app_buttons.dart';
@@ -19,7 +18,6 @@ import 'package:moneyfy/db/app_database.dart';
 import 'package:moneyfy/navigation/moneyfy_navigation.dart';
 import 'package:moneyfy/features/auth/services/auth_service.dart';
 import 'package:moneyfy/features/auth/services/app_data_lifecycle_service.dart';
-import 'package:moneyfy/features/analysis/services/gpt_db_summary_builder.dart';
 import 'package:moneyfy/features/portfolio/services/market_data_service.dart';
 import 'package:moneyfy/features/portfolio/screens/closed_assets_page.dart';
 import 'package:moneyfy/features/sync/services/sync_service.dart';
@@ -236,7 +234,6 @@ class _LoggedInView extends StatefulWidget {
 
 class _LoggedInViewState extends State<_LoggedInView> {
   bool _isPullingCoreData = false;
-  bool _isCopyingDbSummary = false;
   bool _isSigningOut = false;
   bool _pullFailed = false;
   String? _syncMessage;
@@ -279,17 +276,6 @@ class _LoggedInViewState extends State<_LoggedInView> {
     return approved == true;
   }
 
-  Future<void> _copyReviewBackup(String? owner) async {
-    final backup = await AppDatabase.instance.exportReviewBackup(owner);
-    if (!mounted || (owner != null && AuthService.currentUser?.id != owner)) {
-      return;
-    }
-    await Clipboard.setData(ClipboardData(text: backup));
-    if (mounted) {
-      AppSnackBar.showSuccess(context, '일지 백업을 복사했어요. 개인 파일에 저장해 주세요.');
-    }
-  }
-
   Future<void> _confirmAndHandleCorePull() async {
     final owner = await AppDatabase.instance.localDataOwner();
     final pending = await AppDatabase.instance.hasPendingSyncChanges();
@@ -314,26 +300,10 @@ class _LoggedInViewState extends State<_LoggedInView> {
       await _handleCorePull();
       return;
     }
-    if (owner == null &&
-        hasLocalData &&
-        (await (AppDatabase.instance.select(
-          AppDatabase.instance.dailyInvestmentReviews,
-        )..limit(1)).get()).isNotEmpty) {
-      if (!mounted) return;
-      final backup = await _confirmSyncAction(
-        title: '기존 투자 일지를 보관할까요?',
-        content:
-            '소유자를 확인할 수 없는 일지를 먼저 복사해 개인 파일에 저장해 주세요. 이후 코어 데이터를 가져올 수 있어요.',
-        confirmLabel: '백업 복사',
-      );
-      if (!backup || !mounted) return;
-      await _copyReviewBackup(null);
-      if (!mounted) return;
-    }
     final approved = await _confirmSyncAction(
       title: '코어 데이터를 가져올까요?',
       content: hasLocalData && owner != userId
-          ? '현재 로컬 데이터의 계정이 다르거나 확인되지 않습니다. 계속하면 이 기기의 기존 자산, 스냅샷, 투자 일지가 현재 계정의 데이터로 교체됩니다. 기존 계정의 투자 일지는 기기에 보관되며 해당 계정으로 돌아오면 복원됩니다.'
+          ? '현재 로컬 데이터의 계정이 다르거나 확인되지 않습니다. 계속하면 이 기기의 자산, 거래 내역과 일별 기록이 현재 계정의 데이터로 교체됩니다.'
           : '이 기기에 아직 보내지 않은 변경사항이 있으면 먼저 서버에 저장한 뒤, 현재 계정의 자산과 거래 내역을 가져옵니다.',
       confirmLabel: '가져오기',
     );
@@ -444,51 +414,6 @@ class _LoggedInViewState extends State<_LoggedInView> {
     }
   }
 
-  Future<void> _copyInternalDbSummaryForGpt() async {
-    if (_isCopyingDbSummary) return;
-
-    setState(() {
-      _isCopyingDbSummary = true;
-    });
-
-    try {
-      final db = AppDatabase.instance;
-      final assets = await db.fetchAssets();
-      final targetRatios = await db.fetchAssetAllocationTargets();
-      final transactionDates = await db.fetchTransactionDates();
-      final snapshots = await db.fetchRecentPortfolioSnapshots(maxDates: 24);
-      final payload = buildGptDbSummaryPayload(
-        assets: assets,
-        targetRatios: targetRatios,
-        transactionDates: transactionDates,
-        snapshots: snapshots,
-      );
-
-      await Clipboard.setData(
-        ClipboardData(text: buildGptDbSummaryReportText(payload)),
-      );
-      if (!mounted) return;
-      AppSnackBar.showSuccess(
-        context,
-        'GPT용 DB 요약을 클립보드에 복사했어요.',
-        hasFloatingNavInset: true,
-      );
-    } catch (error) {
-      if (!mounted) return;
-      AppSnackBar.showError(
-        context,
-        'DB 요약 복사 실패: $error',
-        hasFloatingNavInset: true,
-      );
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isCopyingDbSummary = false;
-        });
-      }
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final metadata = widget.user.userMetadata ?? const <String, dynamic>{};
@@ -569,19 +494,6 @@ class _LoggedInViewState extends State<_LoggedInView> {
           child: Column(
             children: [
               AppUpdateSetting(isActive: widget.isActive, embedded: true),
-              AppDivider(),
-              SettingsActionRow(
-                icon: VisualSpec.icon.insights,
-                title: 'GPT용 DB 요약 복사',
-                subtitle: _isCopyingDbSummary
-                    ? '클립보드 복사 준비 중'
-                    : '포트폴리오 분석에 쓸 요약 데이터를 클립보드에 복사해요',
-                enabled: !_isCopyingDbSummary,
-                onTap: _copyInternalDbSummaryForGpt,
-                trailing: _isCopyingDbSummary
-                    ? _inlineProgressIndicator(context)
-                    : null,
-              ),
               AppDivider(),
               SettingsActionRow(
                 icon: VisualSpec.icon.inbox,

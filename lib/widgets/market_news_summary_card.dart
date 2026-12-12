@@ -5,25 +5,18 @@ import 'package:moneyfy/components/section_card.dart';
 import 'package:moneyfy/design_system/context_extensions.dart';
 import 'package:moneyfy/features/analysis/services/market_news_summary_service.dart';
 
-Future<MarketNewsSummary?> fetchMarketNewsSummary({
-  String category = 'general',
-  String? summaryDate,
-  bool forceRefresh = false,
-}) async {
-  final response = await MarketNewsSummaryService.instance.fetchSummary(
-    category: category,
-    summaryDate: summaryDate,
-    forceRefresh: forceRefresh,
-  );
-  if (response == null || !response.found) {
+Future<MarketNewsSummary?> fetchMarketNewsSummary() async {
+  final response = await fetchMarketReport();
+  if (!response.found ||
+      response.newsCount == 0 ||
+      response.summary?.isNotEmpty != true) {
     return null;
   }
-
   return MarketNewsSummary.fromJson(
     response.summary,
     model: response.model,
     newsCount: response.newsCount,
-    updatedAt: response.updatedAt,
+    updatedAt: response.updatedAt ?? response.summaryDate,
   );
 }
 
@@ -160,7 +153,7 @@ class _MarketNewsSummaryCardState extends State<MarketNewsSummaryCard> {
           Row(
             children: [
               Expanded(
-                child: Text('종합 뉴스', style: context.typography.sectionTitle),
+                child: Text('시장 뉴스', style: context.typography.sectionTitle),
               ),
               if (summary?.newsCount != null)
                 Text(
@@ -202,7 +195,7 @@ class _MarketNewsSummaryCardState extends State<MarketNewsSummaryCard> {
             SizedBox(
               width: double.infinity,
               child: Text(
-                '시장 뉴스 요약을 불러오지 못했어요. 저장된 캐시가 없거나 외부 API가 일시적으로 응답하지 않습니다.',
+                '아직 등록된 시장 뉴스가 없어요.',
                 textAlign: TextAlign.center,
                 style: context.typography.body.copyWith(
                   color: context.colors.neutralTextMuted,

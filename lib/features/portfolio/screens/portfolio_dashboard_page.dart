@@ -8,7 +8,6 @@ import 'package:flutter_slidable/flutter_slidable.dart';
 import 'package:moneyfy/components/buttons/app_buttons.dart';
 import 'package:moneyfy/components/chips/delta_chip.dart';
 import 'package:moneyfy/components/chips/moneyfy_pill.dart';
-import 'package:moneyfy/components/cards/investment_review_home_card.dart';
 import 'package:moneyfy/components/feedback/app_snackbar.dart';
 import 'package:moneyfy/components/formatters/number_format.dart' as app_number;
 import 'package:moneyfy/components/icons/app_icon.dart';
@@ -24,21 +23,16 @@ import 'package:moneyfy/components/states/skeletons.dart';
 import 'package:moneyfy/design_system/spec.dart';
 import 'package:moneyfy/design_system/context_extensions.dart';
 import 'package:moneyfy/db/app_database.dart';
+import 'package:moneyfy/features/analysis/screens/news_page.dart';
 import 'package:moneyfy/features/portfolio/models/asset_item.dart';
 import 'package:moneyfy/navigation/moneyfy_navigation.dart';
 import 'package:moneyfy/navigation/moneyfy_routes.dart';
 import 'package:moneyfy/features/auth/services/auth_service.dart';
-import 'package:moneyfy/features/analysis/services/investment_review/daily_investment_review_models.dart';
-import 'package:moneyfy/features/analysis/services/investment_review/daily_investment_review_repository.dart';
-import 'package:moneyfy/features/analysis/services/investment_review/investment_review_models.dart';
-import 'package:moneyfy/features/analysis/services/investment_review/investment_review_snapshot_builder.dart';
 import 'package:moneyfy/features/portfolio/services/market_data_service.dart';
-import 'package:moneyfy/features/portfolio/services/portfolio_diagnosis_service.dart';
 import 'package:moneyfy/ui_scaffold/app_page_scaffold.dart';
 import 'package:moneyfy/utils/display_currency.dart';
 import 'package:moneyfy/widgets/moneyfy_ui.dart';
 import 'forms/asset_form_page.dart';
-import 'package:moneyfy/features/analysis/screens/investment_review_page.dart';
 
 enum _AssetSortOption {
   custom('기본순', '사용자 지정 순서'),
@@ -53,87 +47,45 @@ enum _AssetSortOption {
   final String description;
 }
 
-_DashboardSharedData? _dashboardSharedDataCache;
-Future<_DashboardSharedData>? _dashboardSharedDataInFlight;
+List<AssetItem>? _dashboardAssetsCache;
+Future<List<AssetItem>>? _dashboardAssetsInFlight;
 
-void _invalidateDashboardSharedDataCache() {
-  _dashboardSharedDataCache = null;
-  _dashboardSharedDataInFlight = null;
+void _invalidateDashboardAssetsCache() {
+  _dashboardAssetsCache = null;
+  _dashboardAssetsInFlight = null;
 }
 
-Future<_DashboardSharedData> _loadDashboardSharedData() async {
-  final cached = _dashboardSharedDataCache;
+Future<List<AssetItem>> _loadDashboardAssets() async {
+  final cached = _dashboardAssetsCache;
   if (cached != null) return cached;
 
-  final inFlight = _dashboardSharedDataInFlight;
+  final inFlight = _dashboardAssetsInFlight;
   if (inFlight != null) return inFlight;
 
-  final future = _fetchDashboardSharedData();
-  _dashboardSharedDataInFlight = future;
+  final future = AppDatabase.instance.fetchAssets();
+  _dashboardAssetsInFlight = future;
   try {
     final resolved = await future;
-    if (identical(_dashboardSharedDataInFlight, future)) {
-      _dashboardSharedDataCache = resolved;
+    if (identical(_dashboardAssetsInFlight, future)) {
+      _dashboardAssetsCache = resolved;
     }
     return resolved;
   } finally {
-    if (identical(_dashboardSharedDataInFlight, future)) {
-      _dashboardSharedDataInFlight = null;
+    if (identical(_dashboardAssetsInFlight, future)) {
+      _dashboardAssetsInFlight = null;
     }
   }
 }
-
-Future<_DashboardSharedData> _fetchDashboardSharedData() async {
-  final assetsFuture = AppDatabase.instance.fetchAssets();
-  final diagnosisFuture = PortfolioDiagnosisService.instance
-      .fetchCachedDiagnosis();
-  final assets = await assetsFuture;
-  final diagnosis = await diagnosisFuture;
-  return _DashboardSharedData(assets: assets, diagnosis: diagnosis?.diagnosis);
-}
-
-class _DashboardSharedData {
-  const _DashboardSharedData({required this.assets, required this.diagnosis});
-
-  final List<AssetItem> assets;
-  final PortfolioDiagnosisResult? diagnosis;
-}
-
-class _TodayInvestmentReviewHomeData {
-  const _TodayInvestmentReviewHomeData({
-    required this.report,
-    required this.reviewStatus,
-  });
-
-  final InvestmentReviewReport report;
-  final DailyInvestmentReviewComposerStatus reviewStatus;
-}
-
-typedef TodayInvestmentReviewReportBuilder =
-    Future<InvestmentReviewReport> Function();
-typedef TodayInvestmentReviewLoader =
-    Future<DailyInvestmentReviewEntry?> Function(DateTime date);
-typedef InvestmentReviewPageBuilder = WidgetBuilder;
 
 class PortfolioDashboardPage extends StatefulWidget {
   const PortfolioDashboardPage({
     super.key,
     this.scrollController,
-    this.onOpenPortfolioDiagnosis,
     this.dataRefreshTick = 0,
-    this.showInvestmentReview = showInvestmentReviewEntryPoints,
-    this.todayReviewBuilderForTesting,
-    this.todayReviewLoaderForTesting,
-    this.investmentReviewPageBuilderForTesting,
   });
 
   final ScrollController? scrollController;
-  final VoidCallback? onOpenPortfolioDiagnosis;
   final int dataRefreshTick;
-  final bool showInvestmentReview;
-  final TodayInvestmentReviewReportBuilder? todayReviewBuilderForTesting;
-  final TodayInvestmentReviewLoader? todayReviewLoaderForTesting;
-  final InvestmentReviewPageBuilder? investmentReviewPageBuilderForTesting;
 
   @override
   State<PortfolioDashboardPage> createState() => _PortfolioDashboardPageState();
@@ -141,7 +93,6 @@ class PortfolioDashboardPage extends StatefulWidget {
 
 class _PortfolioDashboardPageState extends State<PortfolioDashboardPage> {
   _AssetSortOption _assetSortOption = _AssetSortOption.custom;
-  Future<_TodayInvestmentReviewHomeData>? _todayReviewFuture;
   int _refreshTick = 0;
   bool _isEditMode = false;
   bool _isRefreshing = false;
@@ -149,83 +100,9 @@ class _PortfolioDashboardPageState extends State<PortfolioDashboardPage> {
 
   void _markChanged() {
     if (!mounted) return;
-    _invalidateDashboardSharedDataCache();
+    _invalidateDashboardAssetsCache();
     setState(() {
-      _todayReviewFuture = null;
       _refreshTick++;
-    });
-  }
-
-  Future<_TodayInvestmentReviewHomeData> _loadTodayReview() async {
-    final testingBuilder = widget.todayReviewBuilderForTesting;
-    if (testingBuilder != null) {
-      final report = await testingBuilder();
-      return _TodayInvestmentReviewHomeData(
-        report: report,
-        reviewStatus: await _loadTodayReviewStatus(report.period.from),
-      );
-    }
-
-    final report = await InvestmentReviewSnapshotBuilder(
-      database: AppDatabase.instance,
-    ).build(InvestmentReviewPeriodType.today);
-    return _TodayInvestmentReviewHomeData(
-      report: report,
-      reviewStatus: await _loadTodayReviewStatus(report.period.from),
-    );
-  }
-
-  Future<DailyInvestmentReviewComposerStatus> _loadTodayReviewStatus(
-    DateTime date,
-  ) async {
-    try {
-      return _statusFromSavedReview(await _loadSavedTodayReview(date));
-    } catch (_) {
-      return DailyInvestmentReviewComposerStatus.draft;
-    }
-  }
-
-  Future<DailyInvestmentReviewEntry?> _loadSavedTodayReview(DateTime date) {
-    final testingLoader = widget.todayReviewLoaderForTesting;
-    if (testingLoader != null) {
-      return testingLoader(date);
-    }
-    if (widget.todayReviewBuilderForTesting != null) {
-      return Future.value(null);
-    }
-    return DailyInvestmentReviewRepository(
-      database: AppDatabase.instance,
-    ).loadByDate(date);
-  }
-
-  DailyInvestmentReviewComposerStatus _statusFromSavedReview(
-    DailyInvestmentReviewEntry? savedReview,
-  ) {
-    if (savedReview == null) {
-      return DailyInvestmentReviewComposerStatus.draft;
-    }
-    return switch (savedReview.status) {
-      DailyInvestmentReviewStatus.inProgress =>
-        DailyInvestmentReviewComposerStatus.inProgress,
-      DailyInvestmentReviewStatus.completed =>
-        DailyInvestmentReviewComposerStatus.completed,
-    };
-  }
-
-  void _openInvestmentReview() {
-    unawaited(_openInvestmentReviewAndRefresh());
-  }
-
-  Future<void> _openInvestmentReviewAndRefresh() async {
-    final pageBuilder =
-        widget.investmentReviewPageBuilderForTesting ??
-        (_) => const InvestmentReviewPage();
-    await Navigator.of(
-      context,
-    ).push<void>(MaterialPageRoute(builder: pageBuilder));
-    if (!mounted) return;
-    setState(() {
-      _todayReviewFuture = null;
     });
   }
 
@@ -283,6 +160,13 @@ class _PortfolioDashboardPageState extends State<PortfolioDashboardPage> {
     return AppPageScaffold(
       title: '홈',
       titleWidget: const _MoneyfyHomeWordmark(),
+      actions: [
+        IconButton(
+          tooltip: '일별 기록',
+          icon: Icon(VisualSpec.icon.calendar),
+          onPressed: context.openDailyRecords,
+        ),
+      ],
       enablePullToRefresh: true,
       onRefresh: _refreshPage,
       hasFloatingNavInset: true,
@@ -314,37 +198,17 @@ class _PortfolioDashboardPageState extends State<PortfolioDashboardPage> {
             ),
           ),
           SizedBox(height: context.spacing.xl),
-          if (widget.showInvestmentReview)
-            FutureBuilder<_TodayInvestmentReviewHomeData>(
-              future: _todayReviewFuture ??= _loadTodayReview(),
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const SizedBox.shrink();
-                }
-                final data = snapshot.data;
-                if (data == null) {
-                  return const SizedBox.shrink();
-                }
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    InvestmentReviewHomeCard(
-                      report: data.report,
-                      reviewStatus: data.reviewStatus,
-                      onOpen: _openInvestmentReview,
-                    ),
-                    SizedBox(height: context.spacing.xl),
-                  ],
-                );
-              },
-            ),
-          _AnalysisSectionBasePlate(
-            refreshTick: _refreshTick,
-            child: _InsightCard(
-              refreshTick: _refreshTick,
-              onOpenPortfolioDiagnosis: widget.onOpenPortfolioDiagnosis,
+          SectionCard(
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('일별 기록'),
+              subtitle: const Text('날짜별 자산과 거래 내역을 확인해요.'),
+              trailing: Icon(VisualSpec.icon.chevronRight),
+              onTap: context.openDailyRecords,
             ),
           ),
+          SizedBox(height: context.spacing.sectionGap),
+          const NewsEntry(),
         ],
       ),
     );
@@ -503,38 +367,6 @@ class _AssetSortMenuRow extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _AnalysisSectionBasePlate extends StatelessWidget {
-  const _AnalysisSectionBasePlate({
-    required this.child,
-    required this.refreshTick,
-  });
-
-  final Widget child;
-  final int refreshTick;
-
-  @override
-  Widget build(BuildContext context) {
-    return SectionCard(
-      title: '포트폴리오 진단',
-      useSectionTitle: false,
-      headerTrailing: FutureBuilder<PortfolioDiagnosisCacheEntry?>(
-        key: ValueKey('analysis-risk-$refreshTick'),
-        future: PortfolioDiagnosisService.instance.fetchCachedDiagnosis(),
-        builder: (context, snapshot) {
-          final cached = snapshot.data;
-          if (cached == null) {
-            return const SizedBox.shrink();
-          }
-          return _DashboardDiagnosisBadge(
-            riskLevel: cached.diagnosis.riskLevel,
-          );
-        },
-      ),
-      child: child,
     );
   }
 }
@@ -990,8 +822,8 @@ class _SummaryDashChip extends StatelessWidget {
 }
 
 Future<_SummaryCardData> _loadSummaryCardData() async {
-  final sharedData = await _loadDashboardSharedData();
-  final items = sharedData.assets
+  final assets = await _loadDashboardAssets();
+  final items = assets
       .where((asset) => !asset.isHidden)
       .toList(growable: false);
   final visibleAssetIds = items
@@ -2004,296 +1836,6 @@ class _DashboardEmptyContent extends StatelessWidget {
       ),
     );
   }
-}
-
-class _InsightCard extends StatelessWidget {
-  const _InsightCard({
-    required this.refreshTick,
-    this.onOpenPortfolioDiagnosis,
-  });
-
-  final int refreshTick;
-  final VoidCallback? onOpenPortfolioDiagnosis;
-
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<_InsightCardData>(
-      key: ValueKey('insight-$refreshTick'),
-      future: _loadInsightCardData(),
-      builder: (context, snapshot) {
-        final data = snapshot.data ?? const _InsightCardData.empty();
-        final items = data.assets
-            .where((item) => !item.isHidden)
-            .where((item) => item.visibleHoldings.isNotEmpty)
-            .toList(growable: false);
-        return snapshot.connectionState == ConnectionState.waiting
-            ? Padding(
-                padding: EdgeInsets.symmetric(vertical: context.spacing.xs),
-                child: const SkeletonCard(height: 120),
-              )
-            : _InsightCardContent(
-                items: items,
-                diagnosis: data.diagnosis,
-                onOpenPortfolioDiagnosis: onOpenPortfolioDiagnosis,
-              );
-      },
-    );
-  }
-}
-
-class _InsightCardContent extends StatelessWidget {
-  const _InsightCardContent({
-    required this.items,
-    required this.diagnosis,
-    this.onOpenPortfolioDiagnosis,
-  });
-
-  final List<AssetItem> items;
-  final PortfolioDiagnosisResult? diagnosis;
-  final VoidCallback? onOpenPortfolioDiagnosis;
-
-  @override
-  Widget build(BuildContext context) {
-    final totals = {
-      for (final asset in items) asset.displayName: asset.totalValuationAmount,
-    };
-    final totalValue = totals.values.fold<double>(
-      0,
-      (sum, value) => sum + value,
-    );
-    final dominant = totals.entries.isEmpty
-        ? null
-        : totals.entries.reduce((a, b) => a.value >= b.value ? a : b);
-    final ratio = dominant == null || totalValue == 0
-        ? 0.0
-        : (dominant.value / totalValue) * 100;
-
-    if (dominant == null && diagnosis == null) {
-      return AppInnerPanel(
-        child: Padding(
-          padding: EdgeInsets.symmetric(vertical: context.spacing.sm),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              AppIcon(
-                AppIconName.lightbulb,
-                size: VisualSpec.icon.iconSizeLarge,
-                color: Theme.of(
-                  context,
-                ).colorScheme.onSurfaceVariant.withValues(alpha: 0.85),
-              ),
-              SizedBox(height: context.spacing.sm),
-              Text(
-                '인사이트를 준비 중이에요',
-                textAlign: TextAlign.center,
-                style: context.typography.cardTitle.copyWith(
-                  fontWeight: AppFontWeights.semibold,
-                ),
-              ),
-              SizedBox(height: context.spacing.xs),
-              Text(
-                '자산 데이터를 모으면 집중도와 리밸런싱 신호를 보여드릴게요.',
-                textAlign: TextAlign.center,
-                style: context.typography.meta,
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    if (diagnosis != null) {
-      final firstSentence = _firstSentence(diagnosis!.summary);
-
-      return AppInnerPanel(
-        padding: EdgeInsets.zero,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(context.radius.rMd),
-          onTap: onOpenPortfolioDiagnosis,
-          child: Padding(
-            padding: EdgeInsets.all(
-              context.spacing.sm + context.spacing.xs / 4,
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                _DiagnosisScoreDonut(
-                  score: diagnosis!.score,
-                  riskLevel: diagnosis!.riskLevel,
-                ),
-                SizedBox(width: context.spacing.lg),
-                Expanded(
-                  child: Text(
-                    firstSentence,
-                    style: context.typography.meta.copyWith(
-                      fontSize: context.fontSizes.s16,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    return AppInnerPanel(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (dominant != null) ...[
-            Text(
-              '${dominant.key} 비중이 가장 높습니다',
-              style: context.typography.cardTitle.copyWith(
-                fontWeight: AppFontWeights.semibold,
-              ),
-            ),
-            SizedBox(height: context.spacing.xs),
-            Text(
-              '현재 ${dominant.key} 비중은 ${ratio.toStringAsFixed(1)}%입니다. 리밸런싱 필요 여부를 점검하세요.',
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: context.typography.meta,
-            ),
-            SizedBox(height: context.spacing.sm),
-          ],
-          Wrap(
-            spacing: context.spacing.xs,
-            runSpacing: context.spacing.xs,
-            children: [
-              if (dominant != null)
-                const MoneyfyBadge(label: '집중도', size: MoneyfyPillSize.sm),
-              if (dominant != null)
-                const MoneyfyBadge(label: '리밸런싱', size: MoneyfyPillSize.sm),
-            ],
-          ),
-          SizedBox(height: context.spacing.sm),
-          Text('DB 기준 비중 분석', style: context.typography.caption),
-        ],
-      ),
-    );
-  }
-}
-
-class _DashboardDiagnosisBadge extends StatelessWidget {
-  const _DashboardDiagnosisBadge({required this.riskLevel});
-
-  final String riskLevel;
-
-  @override
-  Widget build(BuildContext context) {
-    final tone = switch (riskLevel) {
-      '낮음' => MoneyfyPillTone.success,
-      '높음' => MoneyfyPillTone.danger,
-      _ => MoneyfyPillTone.warning,
-    };
-    return SizedBox(
-      height: VisualSpec.pill.heightSm,
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        alignment: Alignment.centerRight,
-        child: MoneyfyBadge(
-          label: '리스크 $riskLevel',
-          size: MoneyfyPillSize.sm,
-          tone: tone,
-          variant: MoneyfyPillVariant.tonal,
-        ),
-      ),
-    );
-  }
-}
-
-class _DiagnosisScoreDonut extends StatelessWidget {
-  const _DiagnosisScoreDonut({required this.score, required this.riskLevel});
-
-  final int score;
-  final String riskLevel;
-
-  @override
-  Widget build(BuildContext context) {
-    final normalizedScore = (score.clamp(0, 100)) / 100;
-    final color = switch (riskLevel) {
-      '낮음' => context.colors.positiveOn,
-      '높음' => context.colors.negativeOn,
-      _ => context.colors.warningOn,
-    };
-
-    return SizedBox(
-      width: VisualSpec.icon.iconSizeLarge,
-      height: VisualSpec.icon.iconSizeLarge,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          SizedBox(
-            width: VisualSpec.icon.iconSizeLarge,
-            height: VisualSpec.icon.iconSizeLarge,
-            child: CircularProgressIndicator(
-              value: normalizedScore.toDouble(),
-              strokeWidth: context.spacing.xs - 2,
-              strokeCap: StrokeCap.round,
-              backgroundColor: Theme.of(
-                context,
-              ).colorScheme.outlineVariant.withValues(alpha: 0.35),
-              valueColor: AlwaysStoppedAnimation<Color>(color),
-            ),
-          ),
-          Text(
-            '$score',
-            style: context.typography.cardTitle.copyWith(
-              fontSize: context.fontSizes.s16,
-              fontWeight: AppFontWeights.semibold,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-Future<_InsightCardData> _loadInsightCardData() async {
-  final sharedData = await _loadDashboardSharedData();
-  return _InsightCardData(
-    assets: sharedData.assets,
-    diagnosis: sharedData.diagnosis,
-  );
-}
-
-class _InsightCardData {
-  const _InsightCardData({required this.assets, this.diagnosis});
-
-  const _InsightCardData.empty() : assets = const [], diagnosis = null;
-
-  final List<AssetItem> assets;
-  final PortfolioDiagnosisResult? diagnosis;
-}
-
-String _firstSentence(String text) {
-  final trimmed = text.trim();
-  if (trimmed.isEmpty) return trimmed;
-
-  bool isDigit(String ch) {
-    if (ch.isEmpty) return false;
-    final code = ch.codeUnitAt(0);
-    return code >= 48 && code <= 57;
-  }
-
-  for (var i = 0; i < trimmed.length; i++) {
-    final ch = trimmed[i];
-    if (ch == '\n' || ch == '!' || ch == '?') {
-      return trimmed.substring(0, i + 1).trim();
-    }
-    if (ch == '.') {
-      final prev = i > 0 ? trimmed[i - 1] : '';
-      final next = i + 1 < trimmed.length ? trimmed[i + 1] : '';
-      final isDecimalPoint = isDigit(prev) && isDigit(next);
-      if (!isDecimalPoint) {
-        return trimmed.substring(0, i + 1).trim();
-      }
-    }
-  }
-
-  return trimmed;
 }
 
 String _formatCurrency(double amount) {

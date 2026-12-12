@@ -7,7 +7,6 @@ import 'package:go_router/go_router.dart';
 import 'package:moneyfy/design_system/context_extensions.dart';
 import 'package:moneyfy/design_system/spec.dart';
 import 'package:moneyfy/db/app_database.dart';
-import 'package:moneyfy/navigation/moneyfy_navigation.dart';
 import 'package:moneyfy/navigation/moneyfy_routes.dart';
 import 'package:moneyfy/features/auth/services/app_data_lifecycle_service.dart';
 import 'package:moneyfy/features/auth/services/auth_service.dart';
@@ -15,7 +14,6 @@ import 'package:moneyfy/features/portfolio/services/market_data_service.dart';
 import 'package:moneyfy/features/sync/services/sync_service.dart';
 import 'package:moneyfy/ui_scaffold/app_insets.dart';
 import 'package:moneyfy/utils/display_currency.dart';
-import 'package:moneyfy/features/analysis/screens/analysis_page.dart';
 import 'package:moneyfy/features/account/screens/my_page.dart';
 import 'package:moneyfy/features/portfolio/screens/portfolio_dashboard_page.dart';
 import 'package:moneyfy/features/portfolio/screens/portfolio_page.dart';
@@ -58,12 +56,6 @@ class _AppShellPageState extends State<AppShellPage>
       icon: Icons.receipt_long_rounded,
     ),
     _NavItem(
-      label: '분석',
-      routeName: MoneyfyRouteNames.analysis,
-      routePath: MoneyfyRoutePaths.analysis,
-      icon: Icons.bar_chart_rounded,
-    ),
-    _NavItem(
       label: 'My',
       routeName: MoneyfyRouteNames.my,
       routePath: MoneyfyRoutePaths.my,
@@ -81,7 +73,6 @@ class _AppShellPageState extends State<AppShellPage>
   int _transactionsActivationTick = 0;
   int _homeMarketRefreshTick = 0;
   int _dataScopeVersion = 0;
-  int _analysisReselectionTick = 0;
   bool _isReplacingAccountData = false;
   String? _accountDataReplacementMessage;
   late AppDataLifecycleState _appDataLifecycleState;
@@ -209,11 +200,6 @@ class _AppShellPageState extends State<AppShellPage>
           curve: Curves.easeOutCubic,
         );
       }
-      if (index == 3) {
-        setState(() {
-          _analysisReselectionTick++;
-        });
-      }
       return;
     }
 
@@ -230,10 +216,6 @@ class _AppShellPageState extends State<AppShellPage>
 
   String _normalizeLocation(String location) {
     return Uri.tryParse(location)?.path ?? location;
-  }
-
-  void _openPortfolioDiagnosisFromHome() {
-    unawaited(context.openPortfolioDiagnosis());
   }
 
   Future<void> _runPollingCycle() async {
@@ -263,7 +245,9 @@ class _AppShellPageState extends State<AppShellPage>
           await db.hasLocalCoreData() &&
           !await db.hasPendingSyncChanges() &&
           (await db.fetchPendingAssetClosures()).isEmpty) {
-        final quietTime = await SyncService.instance.remainingAutoPullDelay(userId);
+        final quietTime = await SyncService.instance.remainingAutoPullDelay(
+          userId,
+        );
         final startupDelay = startupWindow - _openedAt.elapsed;
         final remaining = quietTime > startupDelay ? quietTime : startupDelay;
         if (remaining > Duration.zero) await Future<void>.delayed(remaining);
@@ -311,7 +295,6 @@ class _AppShellPageState extends State<AppShellPage>
                   title: '홈',
                   child: PortfolioDashboardPage(
                     scrollController: _pageScrollControllers[0],
-                    onOpenPortfolioDiagnosis: _openPortfolioDiagnosisFromHome,
                     dataRefreshTick: _dataRefreshTick + _homeMarketRefreshTick,
                   ),
                 ),
@@ -332,16 +315,6 @@ class _AppShellPageState extends State<AppShellPage>
                     scrollController: _pageScrollControllers[2],
                     dataRefreshTick:
                         _dataRefreshTick + _transactionsActivationTick,
-                  ),
-                ),
-                _DataScopedTabPage(
-                  scopeVersion: _dataScopeVersion,
-                  replacementMessage: _dataReplacementMessage,
-                  title: '분석',
-                  child: AnalysisPage(
-                    scrollController: _pageScrollControllers[_analysisTabIndex],
-                    reselectionTick: _analysisReselectionTick,
-                    dataRefreshTick: _dataRefreshTick,
                   ),
                 ),
                 _DataScopedTabPage(
@@ -382,8 +355,7 @@ class _AppShellPageState extends State<AppShellPage>
   }
 }
 
-const _analysisTabIndex = 3;
-const _myTabIndex = 4;
+const _myTabIndex = 3;
 
 class _DataScopedTabPage extends StatelessWidget {
   const _DataScopedTabPage({

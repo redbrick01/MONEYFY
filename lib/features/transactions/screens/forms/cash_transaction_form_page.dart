@@ -55,7 +55,7 @@ class _CashTransactionFormPageState extends State<CashTransactionFormPage> {
   late int selectedSourceHoldingId;
   int? selectedTransferTargetHoldingId;
   int? selectedExchangeTargetHoldingId;
-  late bool includeInCalculations;
+  bool get includeInCalculations => widget.item?.includeInCalculations ?? true;
   bool isSaving = false;
   String? selectedTransferTargetClientId;
   final _inputErrors = <TextEditingController, String>{};
@@ -89,7 +89,6 @@ class _CashTransactionFormPageState extends State<CashTransactionFormPage> {
     amountController.addListener(_handlePreviewInputChanged);
     exchangeRateController.addListener(_handlePreviewInputChanged);
     selectedSourceHoldingId = item?.holdingId ?? widget.holdingId;
-    includeInCalculations = item?.includeInCalculations ?? true;
     _loadCashAccountOptions();
   }
 
@@ -274,18 +273,7 @@ class _CashTransactionFormPageState extends State<CashTransactionFormPage> {
           (item?.name ?? currentSourceOption?.name ?? widget.defaultName ?? '')
               .trim();
       final transactionName = name.isEmpty ? transactionType : name;
-      if (!includeInCalculations && item == null) {
-        await AppDatabase.instance.createTransaction(
-          assetId: currentAssetId,
-          holdingId: currentHoldingId,
-          date: dateValidation.value!,
-          type: transactionType,
-          name: transactionName,
-          amount: amountText,
-          quantity: '',
-          includeInCalculations: false,
-        );
-      } else if (item == null && transactionType == '이체') {
+      if (item == null && transactionType == '이체') {
         await AppDatabase.instance.createCashTransfer(
           assetId: currentAssetId,
           sourceHoldingId: currentHoldingId,
@@ -871,45 +859,29 @@ class _CashTransactionFormPageState extends State<CashTransactionFormPage> {
       isSaving: isSaving,
       onSave: _save,
       children: [
-        MoneyfyFormSection(
-          title: showsTypePicker ? '거래 설정' : null,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (showsTypePicker) ...[
-                MoneyfyChoiceWrap<String>(
-                  options: [
-                    ..._cashTransactionTypes,
-                    if (widget.item?.type.trim() == '이자') '이자',
-                  ],
-                  value: typeController.text.trim(),
-                  labelBuilder: (type) => type,
-                  onChanged: (value) {
-                    setState(() {
-                      typeController.text = value;
-                      _inputErrors.clear();
-                      if (value != '이체') {
-                        selectedTransferTargetHoldingId = null;
-                        selectedTransferTargetClientId = null;
-                      }
-                    });
-                    _fillDefaultExchangeRate();
-                  },
-                ),
-                SizedBox(height: context.spacing.sm + context.spacing.xs / 4),
+        if (showsTypePicker)
+          MoneyfyFormSection(
+            title: '거래 설정',
+            child: MoneyfyChoiceWrap<String>(
+              options: [
+                ..._cashTransactionTypes,
+                if (widget.item?.type.trim() == '이자') '이자',
               ],
-              _CashCalculationToggle(
-                value: includeInCalculations,
-                onChanged: (value) {
-                  setState(() {
-                    includeInCalculations = value;
-                  });
-                  _fillDefaultExchangeRate();
-                },
-              ),
-            ],
+              value: typeController.text.trim(),
+              labelBuilder: (type) => type,
+              onChanged: (value) {
+                setState(() {
+                  typeController.text = value;
+                  _inputErrors.clear();
+                  if (value != '이체') {
+                    selectedTransferTargetHoldingId = null;
+                    selectedTransferTargetClientId = null;
+                  }
+                });
+                _fillDefaultExchangeRate();
+              },
+            ),
           ),
-        ),
         Padding(
           padding: EdgeInsets.only(bottom: context.spacing.md),
           child: SectionCard(
@@ -965,29 +937,6 @@ class _CashTransactionFormPageState extends State<CashTransactionFormPage> {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _CashCalculationToggle extends StatelessWidget {
-  const _CashCalculationToggle({required this.value, required this.onChanged});
-
-  final bool value;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return SwitchListTile.adaptive(
-      value: value,
-      onChanged: onChanged,
-      contentPadding: EdgeInsets.zero,
-      title: Text(
-        '포트폴리오 계산에 반영',
-        style: Theme.of(context).textTheme.titleMedium,
-      ),
-      subtitle: Text(
-        value ? '현금 잔액과 연결 거래에 반영됩니다.' : '거래 내역에만 기록되고 현금 잔액은 변하지 않습니다.',
-      ),
     );
   }
 }

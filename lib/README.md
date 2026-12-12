@@ -31,7 +31,7 @@
 | --- | --- |
 | 홈 대시보드 | `features/portfolio/screens/portfolio_dashboard_page.dart` |
 | 포트폴리오 | `features/portfolio/screens/portfolio_page.dart` |
-| 분석 | `features/analysis/screens/analysis_page.dart` |
+| 일별 기록 | `features/portfolio/screens/daily_records_page.dart` |
 | 통계 | `features/account/screens/statistics_page.dart` |
 | My | `features/account/screens/my_page.dart` |
 | 자산 상세 | `features/portfolio/screens/asset_detail_page.dart` |
@@ -47,9 +47,6 @@
 | `features/auth/services/AuthService` | `assets/config.json` 로드, Supabase SDK 초기화, auth |
 | `features/sync/services/SyncService` | dirty payload push, remote core/snapshot pull |
 | `features/portfolio/services/MarketDataService` | KIS/코인/환율 조회와 로컬 가격 갱신 |
-| `features/analysis/services/MarketNewsSummaryService` | 시장 뉴스 요약 조회와 캐시 |
-| `features/analysis/services/CompanyNewsSummaryService` | 보유 종목 뉴스 요약 조회와 캐시 |
-| `features/portfolio/services/PortfolioDiagnosisService` | OpenAI 기반 포트폴리오 진단 조회와 캐시 |
 
 ## Development Notes
 

@@ -11,8 +11,6 @@ import 'package:moneyfy/design_system/context_extensions.dart';
 import 'package:moneyfy/db/app_database.dart';
 import 'package:moneyfy/features/auth/services/app_data_lifecycle_service.dart';
 import 'package:moneyfy/features/auth/services/auth_service.dart';
-import 'package:moneyfy/features/analysis/services/company_news_summary_service.dart';
-import 'package:moneyfy/features/analysis/services/market_news_summary_service.dart';
 import 'package:moneyfy/features/sync/services/sync_service.dart';
 import 'package:moneyfy/utils/input_validators.dart';
 import 'signup_page.dart';
@@ -35,7 +33,6 @@ class _LoginPageState extends State<LoginPage> {
   String? _errorMessage;
 
   SyncStepState _coreState = SyncStepState.pending;
-  SyncStepState _newsState = SyncStepState.pending;
   SyncStepState _snapshotState = SyncStepState.pending;
   String? _syncErrorMessage;
   String? _syncErrorDetail;
@@ -91,7 +88,6 @@ class _LoginPageState extends State<LoginPage> {
       setState(() {
         _showSyncOverlay = true;
         _coreState = SyncStepState.active;
-        _newsState = SyncStepState.pending;
         _snapshotState = SyncStepState.pending;
       });
 
@@ -133,7 +129,6 @@ class _LoginPageState extends State<LoginPage> {
         setState(() {
           _isSubmitting = false;
           if (_coreState == SyncStepState.done &&
-              _newsState == SyncStepState.done &&
               _snapshotState == SyncStepState.done) {
             _showSyncOverlay = false;
           }
@@ -150,7 +145,6 @@ class _LoginPageState extends State<LoginPage> {
       _syncFailureStage = null;
       _needsAccountReview = false;
       _coreState = SyncStepState.active;
-      _newsState = SyncStepState.pending;
       _snapshotState = SyncStepState.pending;
     });
 
@@ -183,30 +177,6 @@ class _LoginPageState extends State<LoginPage> {
 
     setState(() {
       _coreState = SyncStepState.done;
-      _newsState = SyncStepState.active;
-    });
-
-    bool newsSuccess = true;
-    try {
-      await Future.wait([
-        MarketNewsSummaryService.instance.fetchSummary(),
-        CompanyNewsSummaryService.instance.fetchUserSummaries(),
-      ]);
-    } catch (_) {
-      newsSuccess = false;
-    }
-    if (!mounted) return false;
-
-    if (!newsSuccess) {
-      setState(() {
-        _newsState = SyncStepState.failed;
-        _applySyncFailureCopy(_LoginSyncFailureStage.news);
-      });
-      return false;
-    }
-
-    setState(() {
-      _newsState = SyncStepState.done;
       _snapshotState = SyncStepState.active;
     });
 
@@ -237,7 +207,6 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   bool get _canContinueAfterSyncFailure =>
-      _syncFailureStage == _LoginSyncFailureStage.news ||
       _syncFailureStage == _LoginSyncFailureStage.snapshots;
 
   Future<void> _retrySync() async {
@@ -305,11 +274,6 @@ class _LoginPageState extends State<LoginPage> {
         meta: _syncStepMeta(_LoginSyncFailureStage.core, _coreState),
       ),
       SyncStepItem(
-        title: '뉴스',
-        state: _newsState,
-        meta: _syncStepMeta(_LoginSyncFailureStage.news, _newsState),
-      ),
-      SyncStepItem(
         title: '스냅샷',
         state: _snapshotState,
         meta: _syncStepMeta(_LoginSyncFailureStage.snapshots, _snapshotState),
@@ -324,15 +288,13 @@ class _LoginPageState extends State<LoginPage> {
     if (state == SyncStepState.done) {
       return switch (stage) {
         _LoginSyncFailureStage.core => '자산, 보유, 거래 데이터를 적용했어요.',
-        _LoginSyncFailureStage.news => '뉴스 캐시를 확인했어요.',
         _LoginSyncFailureStage.snapshots => '스냅샷을 가져왔어요.',
       };
     }
     if (state == SyncStepState.active) {
       return switch (stage) {
         _LoginSyncFailureStage.core => '계정의 핵심 데이터를 서버에서 가져오는 중이에요.',
-        _LoginSyncFailureStage.news => '시장/종목 뉴스 요약 캐시를 준비하는 중이에요.',
-        _LoginSyncFailureStage.snapshots => '분석 차트에 필요한 스냅샷을 가져오는 중이에요.',
+        _LoginSyncFailureStage.snapshots => '일별 기록을 가져오는 중이에요.',
       };
     }
     return null;
@@ -481,13 +443,12 @@ class _LoginPageState extends State<LoginPage> {
   }
 }
 
-enum _LoginSyncFailureStage { core, news, snapshots }
+enum _LoginSyncFailureStage { core, snapshots }
 
 @visibleForTesting
 LoginSyncFailureCopy loginSyncFailureCopyForTesting(String stage) {
   return _loginSyncFailureCopy(switch (stage) {
     'core' => _LoginSyncFailureStage.core,
-    'news' => _LoginSyncFailureStage.news,
     'snapshots' => _LoginSyncFailureStage.snapshots,
     _ => _LoginSyncFailureStage.core,
   });
@@ -502,19 +463,11 @@ LoginSyncFailureCopy _loginSyncFailureCopy(_LoginSyncFailureStage stage) {
       retryMessage: '연결이 회복됐거나 잠시 기다렸다면 코어 데이터 가져오기를 다시 시도하세요.',
       stepMeta: '앱 시작에 필요한 핵심 데이터가 아직 적용되지 않았어요.',
     ),
-    _LoginSyncFailureStage.news => const LoginSyncFailureCopy(
-      message: '뉴스 데이터를 준비하지 못했어요.',
-      detail:
-          '자산과 거래 데이터는 적용됐어요. 뉴스 요약은 일부 비어 있거나 캐시/기본 안내로 표시될 수 있고, 앱 진입 후 My에서 다시 동기화할 수 있어요.',
-      retryMessage: '뉴스 요약이 꼭 필요하면 재시도하고, 아니면 앱으로 이동해도 됩니다.',
-      stepMeta: '시장/종목 뉴스 요약은 나중에 다시 받을 수 있어요.',
-    ),
     _LoginSyncFailureStage.snapshots => const LoginSyncFailureCopy(
       message: '스냅샷 데이터를 가져오지 못했어요.',
-      detail:
-          '자산과 뉴스 단계는 끝났어요. 분석 차트나 과거 성과 일부가 최신이 아닐 수 있으니 앱 진입 후 My에서 다시 동기화해 주세요.',
-      retryMessage: '분석 화면의 최신 스냅샷이 필요하면 재시도하고, 아니면 앱으로 이동해도 됩니다.',
-      stepMeta: '분석 차트용 스냅샷은 나중에 다시 받을 수 있어요.',
+      detail: '자산과 거래는 동기화됐어요. 일별 기록이 최신이 아닐 수 있으니 앱 진입 후 My에서 다시 동기화해 주세요.',
+      retryMessage: '최신 일별 기록이 필요하면 재시도하고, 아니면 앱으로 이동해도 됩니다.',
+      stepMeta: '일별 기록은 나중에 다시 받을 수 있어요.',
     ),
   };
 }

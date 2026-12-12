@@ -4,18 +4,13 @@ import 'package:go_router/go_router.dart';
 
 import 'package:moneyfy/features/portfolio/screens/asset_detail_page.dart';
 import 'package:moneyfy/features/portfolio/screens/cash_account_detail_page.dart';
-import 'package:moneyfy/features/analysis/screens/dividend_interest_analysis_page.dart';
-import 'package:moneyfy/features/analysis/screens/equity_research_page.dart';
 import 'package:moneyfy/features/portfolio/screens/forms/asset_form_page.dart';
 import 'package:moneyfy/features/portfolio/screens/forms/cash_account_form_page.dart';
 import 'package:moneyfy/features/transactions/screens/forms/cash_transaction_form_page.dart';
 import 'package:moneyfy/features/transactions/screens/forms/transaction_form_page.dart';
 import 'package:moneyfy/features/portfolio/screens/holding_detail_page.dart';
-import 'package:moneyfy/features/analysis/screens/investment_performance_page.dart';
 import 'package:moneyfy/features/auth/screens/login_page.dart';
-import 'package:moneyfy/features/analysis/screens/portfolio_analysis_mvp_page.dart';
-import 'package:moneyfy/features/analysis/screens/reddit_post_summaries_page.dart';
-import 'package:moneyfy/features/account/screens/statistics_page.dart';
+import 'package:moneyfy/features/portfolio/screens/daily_records_page.dart';
 import 'package:moneyfy/features/auth/screens/signup_page.dart';
 import 'moneyfy_routes.dart';
 
@@ -164,10 +159,14 @@ extension MoneyfyNavigation on BuildContext {
 
   Future<void> openHoldingDetail(HoldingDetailRouteArgs args) {
     final holding = args.initialHolding;
-    if (holding != null && holding.id == args.holdingId && !args.focusHistory &&
-        (args.holdingClientId == null || args.holdingClientId == holding.clientId)) {
+    if (holding != null &&
+        holding.id == args.holdingId &&
+        !args.focusHistory &&
+        (args.holdingClientId == null ||
+            args.holdingClientId == holding.clientId)) {
       args = HoldingDetailRouteArgs(
-        holdingId: args.holdingId, holdingClientId: args.holdingClientId,
+        holdingId: args.holdingId,
+        holdingClientId: args.holdingClientId,
         initialHolding: holding,
         quoteReads: MarketDataService.instance.startDetailReads(holding),
       );
@@ -222,89 +221,16 @@ extension MoneyfyNavigation on BuildContext {
     );
   }
 
-  Future<void> openPortfolioDiagnosis() {
+  Future<void> openDailyRecords() {
     if (!_hasRouter) {
       return Navigator.of(this).push(
         MaterialPageRoute<void>(
-          settings: const RouteSettings(
-            name: MoneyfyRoutePaths.portfolioDiagnosis,
-          ),
-          builder: (_) => const PortfolioAnalysisMvpPage(),
+          settings: const RouteSettings(name: MoneyfyRoutePaths.dailyRecords),
+          builder: (_) => const DailyRecordsPage(),
         ),
       );
     }
-    return push<void>(MoneyfyRoutePaths.portfolioDiagnosis);
-  }
-
-  Future<void> openInvestmentPerformance() {
-    if (!_hasRouter) {
-      return Navigator.of(this).push(
-        MaterialPageRoute<void>(
-          settings: const RouteSettings(
-            name: MoneyfyRoutePaths.investmentPerformance,
-          ),
-          builder: (_) => const InvestmentPerformancePage(),
-        ),
-      );
-    }
-    return push<void>(MoneyfyRoutePaths.investmentPerformance);
-  }
-
-  Future<void> openDividendInterest() {
-    if (!_hasRouter) {
-      return Navigator.of(this).push(
-        MaterialPageRoute<void>(
-          settings: const RouteSettings(
-            name: MoneyfyRoutePaths.dividendInterest,
-          ),
-          builder: (_) => const DividendInterestAnalysisPage(),
-        ),
-      );
-    }
-    return push<void>(MoneyfyRoutePaths.dividendInterest);
-  }
-
-  Future<void> openEquityResearch({String? ticker}) {
-    if (!_hasRouter) {
-      return Navigator.of(this).push(
-        MaterialPageRoute<void>(
-          settings: const RouteSettings(name: MoneyfyRoutePaths.equityResearch),
-          builder: (_) => EquityResearchPage(initialTicker: ticker),
-        ),
-      );
-    }
-    final normalizedTicker = ticker?.trim().toUpperCase() ?? '';
-    return push<void>(
-      normalizedTicker.isEmpty
-          ? MoneyfyRoutePaths.equityResearch
-          : MoneyfyRoutePaths.equityResearchForTicker(normalizedTicker),
-    );
-  }
-
-  Future<void> openRedditPostSummaries() {
-    if (!_hasRouter) {
-      return Navigator.of(this).push(
-        MaterialPageRoute<void>(
-          settings: const RouteSettings(
-            name: MoneyfyRoutePaths.redditPostSummaries,
-          ),
-          builder: (_) => const RedditPostSummariesPage(),
-        ),
-      );
-    }
-    return push<void>(MoneyfyRoutePaths.redditPostSummaries);
-  }
-
-  Future<void> openStatistics() {
-    if (!_hasRouter) {
-      return Navigator.of(this).push(
-        MaterialPageRoute<void>(
-          settings: const RouteSettings(name: MoneyfyRoutePaths.statistics),
-          builder: (_) => const StatisticsPage(),
-        ),
-      );
-    }
-    return push<void>(MoneyfyRoutePaths.statistics);
+    return push<void>(MoneyfyRoutePaths.dailyRecords);
   }
 
   Future<void> openLogin() {

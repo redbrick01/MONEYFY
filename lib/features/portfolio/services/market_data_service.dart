@@ -140,10 +140,6 @@ class MarketDataService {
     String kisOverseasStockQuoteTrId = 'HHDFS76200200',
     String kisFundQuotePath = '/uapi/etfetn/v1/quotations/inquire-price',
     String kisFundQuoteTrId = 'FHPST02400000',
-    String kisFundComponentsPath =
-        '/uapi/etfetn/v1/quotations/inquire-component-stock-price',
-    String kisFundComponentsTrId = 'FHKST121600C0',
-    String kisFundComponentsScrDivCode = '11216',
     String coinTickerUrlTemplate = '',
     String usdKrwRateUrl = '',
   }) {
@@ -161,9 +157,6 @@ class MarketDataService {
         kisOverseasStockQuoteTrId: kisOverseasStockQuoteTrId,
         kisFundQuotePath: kisFundQuotePath,
         kisFundQuoteTrId: kisFundQuoteTrId,
-        kisFundComponentsPath: kisFundComponentsPath,
-        kisFundComponentsTrId: kisFundComponentsTrId,
-        kisFundComponentsScrDivCode: kisFundComponentsScrDivCode,
         coinTickerUrlTemplate: coinTickerUrlTemplate,
         usdKrwRateUrl: usdKrwRateUrl,
       ),
@@ -612,7 +605,6 @@ class MarketDataService {
 
   Future<HoldingMarketSnapshot> fetchSnapshot(
     HoldingItem holding, {
-    bool includeFundComponents = false,
     QuoteRead policy = QuoteRead.normal,
   }) async {
     if (policy == QuoteRead.cachedOnly &&
@@ -638,7 +630,6 @@ class MarketDataService {
         '주식' => await _fetchStockSnapshot(holding, policy),
         '펀드' => await _fetchFundSnapshot(
           holding,
-          includeComponents: includeFundComponents,
           policy: policy,
         ),
         '코인' => await _fetchCoinSnapshot(holding, policy),
@@ -946,13 +937,11 @@ class MarketDataService {
 
   Future<HoldingMarketSnapshot> _fetchFundSnapshot(
     HoldingItem holding, {
-    required bool includeComponents,
     required QuoteRead policy,
   }) async {
     // Domestic ETFs trade on the same market as stocks. Only the detail
     // screen needs fund_nav (including the additional 52-week range read).
     if (_useServerPrices &&
-        !includeComponents &&
         holding.currencyCode.toUpperCase() == 'KRW' &&
         (policy == QuoteRead.summary || policy == QuoteRead.cachedOnly)) {
       return _fetchStockSnapshot(holding, policy);
@@ -987,10 +976,6 @@ class MarketDataService {
       _log('KIS fund quote returned no output symbol=${holding.symbol}');
       return HoldingMarketSnapshot.fallback(holding);
     }
-
-    final fundDetails = includeComponents
-        ? await fetchFundMarketDetails(holding)
-        : null;
 
     final latestPrice = _positivePrice(summary['stck_prpr']);
     final currentPrice = _displayPrice(
@@ -1047,70 +1032,11 @@ class MarketDataService {
       bestBidPrice: '-',
       bestAskQty: '-',
       bestBidQty: '-',
-      fundDetails: fundDetails,
     );
     if (!_useServerPrices && latestPrice != null) {
       await _persistCurrentPrice(holding, latestPrice);
     }
     return snapshot;
-  }
-
-  Future<FundMarketDetails?> fetchFundMarketDetails(HoldingItem holding) async {
-    if (holding.symbol.trim().isEmpty ||
-        (!_useServerPrices &&
-            (!_config.hasKisStockConfig ||
-                _config.kisFundComponentsPath.isEmpty ||
-                _config.kisFundComponentsTrId.isEmpty))) {
-      return null;
-    }
-
-    try {
-      final json = _useServerPrices
-          ? await _serverMarketRead('fund_details', {
-              'symbol': holding.symbol.trim().toUpperCase(),
-            })
-          : await _kisGet(
-              path: _config.kisFundComponentsPath,
-              trId: _config.kisFundComponentsTrId,
-              query: {
-                'FID_COND_MRKT_DIV_CODE': 'J',
-                'FID_INPUT_ISCD': holding.symbol,
-                'FID_COND_SCR_DIV_CODE': _config.kisFundComponentsScrDivCode,
-              },
-            );
-      final summary = (json['output1'] as Map?) ?? const {};
-      final rows = (json['output2'] as List?) ?? const [];
-      if (summary.isEmpty && rows.isEmpty) return null;
-
-      return FundMarketDetails(
-        componentCount: _formatNumber(summary['etf_cnfg_issu_cnt']),
-        componentMarketCap: _formatKrw(summary['etf_cnfg_issu_avls']),
-        netAssetsTotal: _formatKrw(summary['etf_ntas_ttam']),
-        cuUnitCount: _formatNumber(summary['etf_cu_unit_scrt_cnt']),
-        navOpen: _formatKrw(summary['oprc_nav']),
-        navHigh: _formatKrw(summary['hprc_nav']),
-        navLow: _formatKrw(summary['lprc_nav']),
-        topComponents: rows.whereType<Map>().take(10).map((row) {
-          return FundComponentItem(
-            code: _stringOrDash(row['stck_shrn_iscd']),
-            name: _stringOrDash(row['hts_kor_isnm']),
-            price: _formatKrw(row['stck_prpr']),
-            changeRate: _formatSignedPercent(
-              row['prdy_ctrt'],
-              sign: row['prdy_vrss_sign'],
-            ),
-            weight: _formatPercent(row['etf_cnfg_issu_rlim']),
-            valuationAmount: _formatKrw(row['etf_vltn_amt']),
-          );
-        }).toList(),
-      );
-    } catch (error, stackTrace) {
-      _log(
-        'fetchSnapshot fund components failed symbol=${holding.symbol} error=$error',
-      );
-      _logStack(stackTrace);
-      return null;
-    }
   }
 
   Future<HoldingMarketSnapshot> _fetchCoinSnapshot(
@@ -1900,18 +1826,6 @@ class _MarketApiConfig {
       'KIS_FUND_QUOTE_TR_ID',
       defaultValue: 'FHPST02400000',
     ),
-    this.kisFundComponentsPath = const String.fromEnvironment(
-      'KIS_FUND_COMPONENTS_PATH',
-      defaultValue: '/uapi/etfetn/v1/quotations/inquire-component-stock-price',
-    ),
-    this.kisFundComponentsTrId = const String.fromEnvironment(
-      'KIS_FUND_COMPONENTS_TR_ID',
-      defaultValue: 'FHKST121600C0',
-    ),
-    this.kisFundComponentsScrDivCode = const String.fromEnvironment(
-      'KIS_FUND_COMPONENTS_SCR_DIV_CODE',
-      defaultValue: '11216',
-    ),
     this.coinTickerUrlTemplate = '',
     this.usdKrwRateUrl = const String.fromEnvironment(
       'USD_KRW_RATE_URL',
@@ -1935,9 +1849,6 @@ class _MarketApiConfig {
   final String kisOverseasStockQuoteTrId;
   final String kisFundQuotePath;
   final String kisFundQuoteTrId;
-  final String kisFundComponentsPath;
-  final String kisFundComponentsTrId;
-  final String kisFundComponentsScrDivCode;
   final String coinTickerUrlTemplate;
   final String usdKrwRateUrl;
 

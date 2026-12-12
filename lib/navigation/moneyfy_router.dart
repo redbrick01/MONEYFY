@@ -1,22 +1,17 @@
-import 'package:moneyfy/features/account/screens/statistics_page.dart';
+import 'package:moneyfy/features/portfolio/screens/daily_records_page.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:moneyfy/features/portfolio/screens/asset_detail_page.dart';
 import 'package:moneyfy/features/shell/screens/app_shell_page.dart';
 import 'package:moneyfy/features/portfolio/screens/cash_account_detail_page.dart';
-import 'package:moneyfy/features/analysis/screens/dividend_interest_analysis_page.dart';
-import 'package:moneyfy/features/analysis/screens/equity_research_page.dart';
 import 'package:moneyfy/features/portfolio/screens/forms/asset_form_page.dart';
 import 'package:moneyfy/features/portfolio/screens/forms/cash_account_form_page.dart';
 import 'package:moneyfy/features/transactions/screens/forms/cash_transaction_form_page.dart';
 import 'package:moneyfy/features/transactions/screens/forms/transaction_form_page.dart';
 import 'package:moneyfy/features/portfolio/screens/holding_detail_page.dart';
-import 'package:moneyfy/features/analysis/screens/investment_performance_page.dart';
 import 'package:moneyfy/features/auth/screens/login_page.dart';
 import 'package:moneyfy/features/auth/screens/signup_page.dart';
-import 'package:moneyfy/features/analysis/screens/portfolio_analysis_mvp_page.dart';
-import 'package:moneyfy/features/analysis/screens/reddit_post_summaries_page.dart';
 import 'package:moneyfy/features/auth/screens/startup_gate.dart';
 import 'moneyfy_routes.dart';
 
@@ -29,6 +24,15 @@ GoRouter buildMoneyfyRouter({
 }) {
   return GoRouter(
     initialLocation: initialLocation,
+    redirect: (_, state) {
+      final path = state.uri.path;
+      if (path == '/statistics' ||
+          path == '/analysis' ||
+          path.startsWith('/analysis/')) {
+        return MoneyfyRoutePaths.home;
+      }
+      return null;
+    },
     routes: [
       for (final path in MoneyfyRoutePaths.shellTabPaths)
         GoRoute(
@@ -42,20 +46,13 @@ GoRouter buildMoneyfyRouter({
             final child = useStartupGate ? StartupGate(child: shell) : shell;
             return NoTransitionPage(key: _shellPageKey, child: child);
           },
-          routes: [
-            if (path == MoneyfyRoutePaths.analysis)
-              GoRoute(
-                path: 'statistics',
-                name: MoneyfyRouteNames.statistics,
-                builder: (_, _) => useStartupGate
-                    ? const StartupGate(child: StatisticsPage())
-                    : const StatisticsPage(),
-              ),
-          ],
         ),
       GoRoute(
-        path: MoneyfyRoutePaths.legacyStatistics,
-        redirect: (_, _) => MoneyfyRoutePaths.statistics,
+        path: MoneyfyRoutePaths.dailyRecords,
+        name: MoneyfyRouteNames.dailyRecords,
+        builder: (_, _) => useStartupGate
+            ? const StartupGate(child: DailyRecordsPage())
+            : const DailyRecordsPage(),
       ),
       GoRoute(
         path: MoneyfyRoutePaths.assetCreate,
@@ -165,8 +162,12 @@ GoRouter buildMoneyfyRouter({
           final extra = state.extra;
           return HoldingDetailPage(
             key: ValueKey(state.uri),
-            initialHolding: extra is HoldingDetailRouteArgs ? extra.initialHolding : null,
-            initialReads: extra is HoldingDetailRouteArgs ? extra.quoteReads : null,
+            initialHolding: extra is HoldingDetailRouteArgs
+                ? extra.initialHolding
+                : null,
+            initialReads: extra is HoldingDetailRouteArgs
+                ? extra.quoteReads
+                : null,
             holdingId: holdingId,
             holdingClientId: state.uri.queryParameters['holdingClientId'],
             focusHistory: state.uri.queryParameters['history'] == '1',
@@ -186,33 +187,6 @@ GoRouter buildMoneyfyRouter({
             holdingClientId: state.uri.queryParameters['holdingClientId'],
           );
         },
-      ),
-      GoRoute(
-        path: MoneyfyRoutePaths.portfolioDiagnosis,
-        name: MoneyfyRouteNames.portfolioDiagnosis,
-        builder: (context, state) => const PortfolioAnalysisMvpPage(),
-      ),
-      GoRoute(
-        path: MoneyfyRoutePaths.investmentPerformance,
-        name: MoneyfyRouteNames.investmentPerformance,
-        builder: (context, state) => const InvestmentPerformancePage(),
-      ),
-      GoRoute(
-        path: MoneyfyRoutePaths.dividendInterest,
-        name: MoneyfyRouteNames.dividendInterest,
-        builder: (context, state) => const DividendInterestAnalysisPage(),
-      ),
-      GoRoute(
-        path: MoneyfyRoutePaths.equityResearch,
-        name: MoneyfyRouteNames.equityResearch,
-        builder: (context, state) => EquityResearchPage(
-          initialTicker: state.uri.queryParameters['ticker'],
-        ),
-      ),
-      GoRoute(
-        path: MoneyfyRoutePaths.redditPostSummaries,
-        name: MoneyfyRouteNames.redditPostSummaries,
-        builder: (context, state) => const RedditPostSummariesPage(),
       ),
       GoRoute(
         path: MoneyfyRoutePaths.login,

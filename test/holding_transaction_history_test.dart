@@ -268,10 +268,7 @@ void main() {
       expect(find.text('새 종목 검색'), findsNothing);
       expect(find.byType(MoneyfySelectionField<int>), findsNothing);
 
-      await tester.tap(find.byType(SwitchListTile));
-      await tester.pumpAndSettle();
-      expect(selectedInstrument, findsOneWidget);
-      expect(find.byType(MoneyfySelectionField<int>), findsNothing);
+      expect(find.byType(SwitchListTile), findsNothing);
       holdingRouter.pop();
       await tester.pumpAndSettle();
 
@@ -443,7 +440,7 @@ void main() {
         expect(find.widgetWithText(AppBar, '$type 추가'), findsOneWidget);
         expect(find.byType(MoneyfyChoiceWrap<String>), findsNothing);
         expect(find.text('거래 설정'), findsNothing);
-        expect(find.text('포트폴리오 계산에 반영'), findsOneWidget);
+        expect(find.text('포트폴리오 계산에 반영'), findsNothing);
         final sourceAccount = find.descendant(
           of: find.byWidgetPredicate(
             (widget) =>

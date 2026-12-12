@@ -9,9 +9,8 @@ import 'package:moneyfy/features/analysis/services/company_news_summary_service.
 class CompanyNewsSummaryCard extends StatelessWidget {
   const CompanyNewsSummaryCard({
     required this.items,
-    this.title = '종목별 뉴스',
-    this.emptyMessage =
-        '종목 뉴스 요약을 불러오지 못했어요. 저장된 캐시가 없거나 외부 API가 일시적으로 응답하지 않습니다.',
+    this.title = '보유 종목 뉴스',
+    this.emptyMessage = '현재 보유 중인 주식·코인에 새 뉴스가 없어요.',
     super.key,
   });
 

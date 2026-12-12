@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moneyfy/design_system/app_theme.dart';
-import 'package:moneyfy/features/account/screens/statistics_page.dart';
+import 'package:moneyfy/features/portfolio/screens/daily_records_page.dart';
 import 'package:moneyfy/features/auth/screens/startup_gate.dart';
 import 'package:moneyfy/features/auth/services/app_data_lifecycle_service.dart';
 import 'package:moneyfy/navigation/moneyfy_router.dart';
@@ -40,7 +40,6 @@ void main() {
     _ShellRouteCase(MoneyfyRoutePaths.home, '홈'),
     _ShellRouteCase(MoneyfyRoutePaths.portfolio, '포트폴', '포트폴리오'),
     _ShellRouteCase(MoneyfyRoutePaths.transactions, '거래', '거래'),
-    _ShellRouteCase(MoneyfyRoutePaths.analysis, '분석', '분석'),
     _ShellRouteCase(MoneyfyRoutePaths.my, 'My', 'My'),
   ]) {
     testWidgets('opens shell route ${routeCase.path}', (tester) async {
@@ -56,40 +55,39 @@ void main() {
     });
   }
 
-  testWidgets('legacy statistics opens as a detail and returns to analysis', (
-    tester,
-  ) async {
-    await pumpRouter(
-      tester,
-      initialLocation: MoneyfyRoutePaths.legacyStatistics,
-    );
+  for (final path in const [
+    '/statistics',
+    '/analysis',
+    '/analysis/statistics',
+    '/analysis/portfolio-diagnosis',
+    '/analysis/investment-performance',
+    '/analysis/dividend-interest',
+    '/analysis/equity-research?ticker=AAPL',
+    '/analysis/reddit-post-summaries',
+  ]) {
+    testWidgets('retired route $path returns home', (tester) async {
+      await pumpRouter(tester, initialLocation: path);
+      expect(find.byTooltip('일별 기록'), findsOneWidget);
+      expect(find.byKey(const ValueKey('bottom-tab-분석')), findsNothing);
+    });
+  }
 
-    expect(find.byKey(const ValueKey('bottom-tab-분석')), findsNothing);
-    expect(find.text('자산 추이·통계'), findsOneWidget);
-    await tester.tap(find.byTooltip('뒤로'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(find.byKey(const ValueKey('bottom-tab-분석')), findsOneWidget);
-  });
-
-  testWidgets('opens statistics from analysis and returns to the list', (
-    tester,
-  ) async {
+  testWidgets('opens daily records and returns home', (tester) async {
     AppDataLifecycleService.markStartupChecked();
     addTearDown(AppDataLifecycleService.resetForTesting);
     await pumpRouter(
       tester,
-      initialLocation: MoneyfyRoutePaths.analysis,
+      initialLocation: MoneyfyRoutePaths.home,
       useStartupGate: true,
     );
-    final entry = find.text('자산 추이·통계');
+    final entry = find.byTooltip('일별 기록');
     await tester.ensureVisible(entry);
     await tester.tap(entry);
     for (var i = 0; i < 8; i++) {
       await tester.pump(const Duration(milliseconds: 120));
     }
     expect(find.byType(StartupSplashPage), findsNothing);
-    expect(find.byType(StatisticsPage), findsOneWidget);
+    expect(find.byType(DailyRecordsPage), findsOneWidget);
     await tester.pump();
 
     expect(tester.takeException(), isNull);
@@ -101,16 +99,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(tester.takeException(), isNull);
-    expect(find.text('기업 리서치'), findsOneWidget);
-  });
-
-  testWidgets('opens analysis detail route', (tester) async {
-    await pumpRouter(
-      tester,
-      initialLocation: MoneyfyRoutePaths.investmentPerformance,
-    );
-
-    expect(find.text('순 투자성과'), findsWidgets);
+    expect(find.byTooltip('일별 기록'), findsOneWidget);
   });
 
   for (final routePath in const [

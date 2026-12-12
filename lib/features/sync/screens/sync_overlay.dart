@@ -70,7 +70,7 @@ class SyncOverlay extends StatelessWidget {
         ? '이제 최신 자산 정보를 볼 수 있어요.'
         : isPartialFailure
         ? '일부 단계에서 오류가 발생했어요.'
-        : '코어 → 뉴스 → 스냅샷 순서로 진행돼요.';
+        : '자산과 거래 내역을 가져온 뒤 일별 기록을 동기화해요.';
 
     return Material(
       color: colorScheme.scrim.withValues(alpha: 0.58),

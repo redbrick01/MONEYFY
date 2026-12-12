@@ -78,14 +78,14 @@ class _SnapshotCalendarSectionState extends State<SnapshotCalendarSection> {
         return buildCenteredStatisticsEmptyCard(
           context,
           title: '아직 스냅샷이 없어요',
-          description: '스냅샷이 쌓이면 월말 변화와 비교를 볼 수 있어요.',
+          description: '자산을 저장한 날짜를 선택하면 보유 내역을 볼 수 있어요.',
           actionLabel: CopySpec.refresh,
           onAction: onRetry,
         );
       }
       return EmptyStateCard(
         title: '아직 스냅샷이 없어요',
-        description: '스냅샷이 쌓이면 월말 변화와 비교를 볼 수 있어요.',
+        description: '자산을 저장한 날짜를 선택하면 보유 내역을 볼 수 있어요.',
         actionLabel: CopySpec.refresh,
         onAction: onRetry,
       );

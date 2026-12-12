@@ -9,7 +9,9 @@ import 'package:moneyfy/features/portfolio/screens/portfolio_page.dart';
 
 void main() {
   test('portfolio allocation colors are fixed by allocation rank', () {
-    final source = File('lib/features/portfolio/screens/portfolio_page.dart').readAsStringSync();
+    final source = File(
+      'lib/features/portfolio/screens/portfolio_page.dart',
+    ).readAsStringSync();
     final buildAllocations = _functionSource(
       source,
       'List<_AllocationItem> _buildAllocations',
@@ -79,14 +81,12 @@ void main() {
 
     expect(find.textContaining('상위 3개 합계 58.3%'), findsOneWidget);
     expect(find.text('기타 8.3%'), findsOneWidget);
-    final donut = find.ancestor(
-      of: find.text('₩36').first,
-      matching: find.byType(Stack),
-    ).first;
-    final painter = find.descendant(
-      of: donut,
-      matching: find.byType(CustomPaint),
-    ).first;
+    final donut = find
+        .ancestor(of: find.text('₩36').first, matching: find.byType(Stack))
+        .first;
+    final painter = find
+        .descendant(of: donut, matching: find.byType(CustomPaint))
+        .first;
     expect(painter, paintsExactlyCountTimes(#drawArc, 7));
     final last = find.text('자산 1');
     await tester.ensureVisible(last);
@@ -177,12 +177,19 @@ void main() {
       expect(tester.getTopRight(find.text('65.9%')).dx, lessThan(width));
     }
     for (final count in [1, 2]) {
-      await tester.pumpWidget(MaterialApp(
-        theme: AppTheme.light,
-        home: Scaffold(body: buildAllocationSectionForTesting(assets.take(count).toList())),
-      ));
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: Scaffold(
+            body: buildAllocationSectionForTesting(assets.take(count).toList()),
+          ),
+        ),
+      );
       await tester.pumpAndSettle();
-      expect(find.textContaining('가장 큰 자산군'), count == 1 ? findsNothing : findsOneWidget);
+      expect(
+        find.textContaining('가장 큰 자산군'),
+        count == 1 ? findsNothing : findsOneWidget,
+      );
       expect(find.textContaining('상위 3개 합계'), findsNothing);
     }
   });
@@ -200,7 +207,9 @@ void main() {
   });
 
   test('portfolio allocation drills into holdings for selected asset', () {
-    final source = File('lib/features/portfolio/screens/portfolio_page.dart').readAsStringSync();
+    final source = File(
+      'lib/features/portfolio/screens/portfolio_page.dart',
+    ).readAsStringSync();
     final stateSource = _classSource(source, 'class _PortfolioPageState');
     final allocationCardSource = _classSource(
       source,
@@ -242,7 +251,9 @@ void main() {
   });
 
   test('portfolio allocation card grows with expanded detail', () {
-    final source = File('lib/features/portfolio/screens/portfolio_page.dart').readAsStringSync();
+    final source = File(
+      'lib/features/portfolio/screens/portfolio_page.dart',
+    ).readAsStringSync();
     final allocationCardSource = _classSource(
       source,
       'class _AllocationSectionCard',
@@ -285,7 +296,9 @@ void main() {
   });
 
   test('asset detail holding rows show quantity without symbol subtitle', () {
-    final source = File('lib/features/portfolio/screens/asset_detail_page.dart').readAsStringSync();
+    final source = File(
+      'lib/features/portfolio/screens/asset_detail_page.dart',
+    ).readAsStringSync();
     final holdingRow = _classSource(source, 'class _HoldingRow');
 
     expect(holdingRow, contains('holding.quantityText'));
@@ -296,7 +309,9 @@ void main() {
   });
 
   test('asset detail holding rows can toggle from profit to market quote', () {
-    final source = File('lib/features/portfolio/screens/asset_detail_page.dart').readAsStringSync();
+    final source = File(
+      'lib/features/portfolio/screens/asset_detail_page.dart',
+    ).readAsStringSync();
     final stateSource = _classSource(source, 'class _AssetDetailPageState');
     final holdingRow = _classSource(source, 'class _HoldingRow');
     final quoteLine = _classSource(source, 'class _HoldingMarketQuoteLine');
@@ -315,41 +330,19 @@ void main() {
     expect(quoteLine, contains('dayChangeRate'));
   });
 
-  test('dashboard diagnosis risk badge uses pill tokens', () {
-    final source = File(
-      'lib/features/portfolio/screens/portfolio_dashboard_page.dart',
-    ).readAsStringSync();
-    final badgeSource = _classSource(source, 'class _DashboardDiagnosisBadge');
-
-    expect(badgeSource, contains('MoneyfyPillTone'));
-    expect(badgeSource, contains('MoneyfyPillSize.sm'));
-    expect(badgeSource, contains('MoneyfyPillVariant'));
-    expect(badgeSource, contains('VisualSpec.pill.heightSm'));
-    expect(badgeSource, isNot(contains('backgroundColor')));
-    expect(badgeSource, isNot(contains('textColor')));
-    expect(badgeSource, isNot(contains('borderColor')));
-  });
-
   test('dashboard cards use shared section header spacing', () {
     final source = File(
       'lib/features/portfolio/screens/portfolio_dashboard_page.dart',
     ).readAsStringSync();
-    final assetBasePlate = _classSource(source, 'class _AssetSectionBasePlate');
-    final analysisBasePlate = _classSource(
-      source,
-      'class _AnalysisSectionBasePlate',
+    final basePlate = _classSource(source, 'class _AssetSectionBasePlate');
+    expect(basePlate, contains('title:'));
+    expect(basePlate, contains('headerTrailing:'));
+    expect(basePlate, contains('useSectionTitle: false'));
+    expect(basePlate, isNot(contains('headerHeight')));
+    expect(
+      basePlate,
+      isNot(contains('SizedBox(height: context.cardPadding())')),
     );
-
-    for (final basePlate in [assetBasePlate, analysisBasePlate]) {
-      expect(basePlate, contains('title:'));
-      expect(basePlate, contains('headerTrailing:'));
-      expect(basePlate, contains('useSectionTitle: false'));
-      expect(basePlate, isNot(contains('headerHeight')));
-      expect(
-        basePlate,
-        isNot(contains('SizedBox(height: context.cardPadding())')),
-      );
-    }
   });
 }
 

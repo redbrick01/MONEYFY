@@ -4,6 +4,8 @@
 
 ## Start Here
 
+[최종 기획서](submission/MONEYFY_PRD.md)
+
 | 문서 | 내용 |
 | --- | --- |
 | [Project Overview](project_overview.md) | 앱 목적, 주요 기능, 런타임 구조, 개발 흐름 |

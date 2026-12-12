@@ -45,8 +45,7 @@ void main() {
       isRunning: true,
       steps: const [
         SyncStepItem(title: '코어 데이터', state: SyncStepState.done),
-        SyncStepItem(title: '뉴스', state: SyncStepState.active),
-        SyncStepItem(title: '스냅샷', state: SyncStepState.pending),
+        SyncStepItem(title: '스냅샷', state: SyncStepState.active),
       ],
     );
 
@@ -73,8 +72,7 @@ void main() {
       isRunning: true,
       steps: const [
         SyncStepItem(title: '코어 데이터', state: SyncStepState.done),
-        SyncStepItem(title: '뉴스', state: SyncStepState.active),
-        SyncStepItem(title: '스냅샷', state: SyncStepState.pending),
+        SyncStepItem(title: '스냅샷', state: SyncStepState.active),
       ],
     );
 
@@ -90,7 +88,6 @@ void main() {
       isRunning: false,
       steps: const [
         SyncStepItem(title: '코어 데이터', state: SyncStepState.done),
-        SyncStepItem(title: '뉴스', state: SyncStepState.done),
         SyncStepItem(title: '스냅샷', state: SyncStepState.done),
       ],
     );
@@ -103,26 +100,25 @@ void main() {
     await pumpOverlay(
       tester,
       isRunning: false,
-      errorMessage: '뉴스 데이터를 준비하지 못했어요.',
+      errorMessage: '일별 기록을 준비하지 못했어요.',
       errorDetail: '자산과 거래 데이터는 적용됐어요.',
-      retryMessage: '뉴스 요약이 꼭 필요하면 재시도하세요.',
+      retryMessage: '일별 기록이 꼭 필요하면 재시도하세요.',
       closeLabel: '앱으로 이동',
       steps: const [
         SyncStepItem(title: '코어 데이터', state: SyncStepState.done),
         SyncStepItem(
-          title: '뉴스',
+          title: '스냅샷',
           state: SyncStepState.failed,
-          meta: '시장/종목 뉴스 요약은 나중에 다시 받을 수 있어요.',
+          meta: '일별 기록은 나중에 다시 받을 수 있어요.',
         ),
-        SyncStepItem(title: '스냅샷', state: SyncStepState.pending),
       ],
     );
 
     expect(find.text('동기화 확인'), findsOneWidget);
-    expect(find.text('뉴스 데이터를 준비하지 못했어요.'), findsOneWidget);
+    expect(find.text('일별 기록을 준비하지 못했어요.'), findsOneWidget);
     expect(find.text('자산과 거래 데이터는 적용됐어요.'), findsOneWidget);
-    expect(find.text('시장/종목 뉴스 요약은 나중에 다시 받을 수 있어요.'), findsOneWidget);
-    expect(find.text('뉴스 요약이 꼭 필요하면 재시도하세요.'), findsOneWidget);
+    expect(find.text('일별 기록은 나중에 다시 받을 수 있어요.'), findsOneWidget);
+    expect(find.text('일별 기록이 꼭 필요하면 재시도하세요.'), findsOneWidget);
     expect(find.text('재시도'), findsWidgets);
     expect(find.text('앱으로 이동'), findsOneWidget);
   });
@@ -161,13 +157,12 @@ void main() {
 
   test('login sync failure copy gives stage-specific actions', () {
     final core = loginSyncFailureCopyForTesting('core');
-    final news = loginSyncFailureCopyForTesting('news');
     final snapshots = loginSyncFailureCopyForTesting('snapshots');
 
     expect(core.detail, contains('앱을 안전하게 시작'));
-    expect(news.detail, contains('앱 진입 후 My'));
-    expect(snapshots.detail, contains('분석 차트'));
-    expect(news.retryMessage, contains('앱으로 이동'));
+    expect(snapshots.detail, contains('앱 진입 후 My'));
+    expect(snapshots.detail, contains('일별 기록'));
+    expect(snapshots.retryMessage, contains('앱으로 이동'));
     expect(snapshots.stepMeta, contains('나중에 다시'));
   });
 }

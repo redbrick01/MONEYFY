@@ -16,20 +16,17 @@ import 'package:moneyfy/features/portfolio/widgets/holding_move_return_dialog.da
 import 'package:moneyfy/design_system/context_extensions.dart';
 import 'package:moneyfy/design_system/spec.dart';
 import 'package:moneyfy/db/app_database.dart';
+import 'package:moneyfy/features/analysis/screens/news_page.dart';
 import 'package:moneyfy/features/portfolio/models/asset_item.dart';
 import 'package:moneyfy/features/portfolio/models/market_snapshot.dart';
 import 'package:moneyfy/navigation/moneyfy_navigation.dart';
 import 'package:moneyfy/navigation/moneyfy_routes.dart';
-import 'package:moneyfy/features/analysis/services/company_news_summary_service.dart';
-import 'package:moneyfy/features/analysis/services/equity_research_service.dart';
 import 'package:moneyfy/features/portfolio/services/market_data_service.dart';
 import 'package:moneyfy/features/portfolio/widgets/holding_price_history_card.dart';
 import 'package:moneyfy/features/portfolio/widgets/portfolio_instrument_search.dart';
 import 'package:moneyfy/features/portfolio/widgets/portfolio_transaction_history_card.dart';
 import 'package:moneyfy/features/sync/services/sync_service.dart';
 import 'package:moneyfy/utils/display_currency.dart';
-import 'package:moneyfy/widgets/company_news_summary_card.dart';
-import 'package:moneyfy/widgets/equity_research_report_card.dart';
 import 'package:moneyfy/widgets/moneyfy_ui.dart';
 import 'forms/cash_account_form_page.dart';
 import 'forms/holding_form_page.dart';
@@ -74,18 +71,12 @@ class HoldingDetailPage extends StatefulWidget {
 
 class _HoldingDetailPageState extends State<HoldingDetailPage> {
   static const String _kSlidableGroupTag = 'holding_detail_slidable_group';
-  Future<CompanyNewsSummaryItem?>? _companyNewsFuture;
-  String? _companyNewsSymbol;
-  Future<EquityResearchReportSummary?>? _equityResearchFuture;
-  String? _equityResearchSymbol;
   bool _isHeroDetailExpanded = false;
   HoldingItem? _purchasedHolding;
   late Future<HoldingItem?> _holdingFuture;
   Future<HoldingMarketSnapshot>? _marketSnapshotFuture;
-  Future<FundMarketDetails?>? _fundDetailsFuture;
   String? _marketSnapshotCacheKey;
   bool _marketSnapshotPending = false;
-  bool _fundDetailsPending = false;
   int _priceHistoryRefreshVersion = 0;
   Future<_HoldingComparisonMetrics>? _comparisonMetricsFuture;
   String? _comparisonMetricsCacheKey;
@@ -98,11 +89,17 @@ class _HoldingDetailPageState extends State<HoldingDetailPage> {
   void initState() {
     super.initState();
     final seed = widget.initialHolding;
-    if (!widget.focusHistory && seed != null && seed.id == widget.holdingId &&
-        (widget.holdingClientId == null || widget.holdingClientId == seed.clientId)) {
+    if (!widget.focusHistory &&
+        seed != null &&
+        seed.id == widget.holdingId &&
+        (widget.holdingClientId == null ||
+            widget.holdingClientId == seed.clientId)) {
       _ensureMarketRequests(seed, initial: widget.initialReads);
     } else if (widget.initialReads != null && widget.instrument != null) {
-      _ensureMarketRequests(widget.instrument!.asMarketQuote(), initial: widget.initialReads);
+      _ensureMarketRequests(
+        widget.instrument!.asMarketQuote(),
+        initial: widget.initialReads,
+      );
     }
     _holdingFuture = _loadHoldingWithRetry();
   }
@@ -141,7 +138,9 @@ class _HoldingDetailPageState extends State<HoldingDetailPage> {
           final byClientId = await AppDatabase.instance.fetchHoldingByClientId(
             normalizedClientId,
           );
-          if (byClientId != null) return await _loadStoredHoldingPrice(byClientId);
+          if (byClientId != null) {
+            return await _loadStoredHoldingPrice(byClientId);
+          }
         }
       } catch (_) {
         // Transient DB/read contention can happen around app startup/sync.
@@ -166,7 +165,8 @@ class _HoldingDetailPageState extends State<HoldingDetailPage> {
       return holding;
     }
     await MarketDataService.instance.recoverMissingHoldingPrices([holding]);
-    return await AppDatabase.instance.fetchHoldingByClientId(clientId) ?? holding;
+    return await AppDatabase.instance.fetchHoldingByClientId(clientId) ??
+        holding;
   }
 
   Future<void> _recoverStockPrice(
@@ -174,7 +174,8 @@ class _HoldingDetailPageState extends State<HoldingDetailPage> {
     Future<HoldingItem?> loading,
   ) async {
     try {
-      final count = await MarketDataService.instance.recoverMissingHoldingPrices([holding]);
+      final count = await MarketDataService.instance
+          .recoverMissingHoldingPrices([holding]);
       if (count > 0 && mounted && identical(loading, _holdingFuture)) {
         _reloadHolding();
       }
@@ -208,41 +209,21 @@ class _HoldingDetailPageState extends State<HoldingDetailPage> {
     });
   }
 
-  Future<CompanyNewsSummaryItem?> _companyNewsForSymbol(String symbol) {
-    final normalized = symbol.trim().toUpperCase();
-    if (_companyNewsFuture == null || _companyNewsSymbol != normalized) {
-      _companyNewsSymbol = normalized;
-      _companyNewsFuture = CompanyNewsSummaryService.instance
-          .fetchSummaryForSymbol(normalized);
-    }
-    return _companyNewsFuture!;
-  }
-
-  Future<EquityResearchReportSummary?> _equityResearchForSymbol(String symbol) {
-    final normalized = symbol.trim().toUpperCase();
-    if (_equityResearchFuture == null || _equityResearchSymbol != normalized) {
-      _equityResearchSymbol = normalized;
-      _equityResearchFuture = EquityResearchService.instance
-          .fetchLatestReportForTicker(normalized);
-    }
-    return _equityResearchFuture!;
-  }
-
   HoldingMarketSnapshot? _cachedQuote;
   bool _showSupplemental = false;
-
 
   void _resetMarketRequests() {
     _showSupplemental = false;
     _cachedQuote = null;
     _marketSnapshotCacheKey = null;
     _marketSnapshotFuture = null;
-    _fundDetailsFuture = null;
     _marketSnapshotPending = false;
-    _fundDetailsPending = false;
   }
 
-  void _ensureMarketRequests(HoldingItem holding, {HoldingQuoteReads? initial}) {
+  void _ensureMarketRequests(
+    HoldingItem holding, {
+    HoldingQuoteReads? initial,
+  }) {
     final assetType = holding.assetType ?? holding.assetTitle;
     final cacheKey =
         '${holding.id}|${holding.clientId}|${holding.symbol}|'
@@ -254,10 +235,16 @@ class _HoldingDetailPageState extends State<HoldingDetailPage> {
     _requestMarketSnapshot(holding, initial: initial);
   }
 
-  void _requestMarketSnapshot(HoldingItem holding, {bool force = false, HoldingQuoteReads? initial}) {
+  void _requestMarketSnapshot(
+    HoldingItem holding, {
+    bool force = false,
+    HoldingQuoteReads? initial,
+  }) {
     if (_marketSnapshotPending) return;
     _marketSnapshotPending = true;
-    final reads = initial ?? MarketDataService.instance.startDetailReads(holding, force: force);
+    final reads =
+        initial ??
+        MarketDataService.instance.startDetailReads(holding, force: force);
     final (watch: watch, stored: stored, latest: request) = reads;
     stored.then((cached) {
       if (mounted &&
@@ -283,29 +270,22 @@ class _HoldingDetailPageState extends State<HoldingDetailPage> {
         if (!mounted || !identical(_marketSnapshotFuture, request)) return;
         setState(() {
           _showSupplemental = true;
-          if ((holding.assetType ?? holding.assetTitle) == '펀드') {
-            _requestFundDetails(holding);
-          }
         });
       });
     });
   }
 
-  void _logQuoteFrame(Stopwatch watch, String stage, Future<HoldingMarketSnapshot> request) {
+  void _logQuoteFrame(
+    Stopwatch watch,
+    String stage,
+    Future<HoldingMarketSnapshot> request,
+  ) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && identical(_marketSnapshotFuture, request)) {
-        debugPrint('[quote_frame] stage=$stage elapsed_ms=${watch.elapsedMilliseconds}');
+        debugPrint(
+          '[quote_frame] stage=$stage elapsed_ms=${watch.elapsedMilliseconds}',
+        );
       }
-    });
-  }
-
-  void _requestFundDetails(HoldingItem holding) {
-    if (_fundDetailsPending) return;
-    _fundDetailsPending = true;
-    final request = MarketDataService.instance.fetchFundMarketDetails(holding);
-    _fundDetailsFuture = request;
-    request.then((_) {
-      if (identical(_fundDetailsFuture, request)) _fundDetailsPending = false;
     });
   }
 
@@ -313,7 +293,9 @@ class _HoldingDetailPageState extends State<HoldingDetailPage> {
     setState(() => _requestMarketSnapshot(holding, force: true));
     final request = _marketSnapshotFuture!;
     final stored = holding.id != null && !holding.isCashLike
-        ? MarketDataService.instance.refreshHoldingPrice(holding).catchError((Object error) {
+        ? MarketDataService.instance.refreshHoldingPrice(holding).catchError((
+            Object error,
+          ) {
             if (mounted) {
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(content: Text('보유 종목의 평가 가격을 갱신하지 못했습니다.')),
@@ -365,7 +347,9 @@ class _HoldingDetailPageState extends State<HoldingDetailPage> {
     if (!mounted) return;
     _reloadHolding();
     if (message != null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
     }
   }
 
@@ -532,9 +516,13 @@ class _HoldingDetailPageState extends State<HoldingDetailPage> {
         showColumns: showColumns,
         onEdit: () => _openTransactionForm(holding, item: transaction),
         onDelete: () => _deleteTransaction(transaction),
-        onReverse: transaction.canReverseMove ? () async {
-          if (await showHoldingMoveReturn(context, transaction)) _reloadHolding();
-        } : null,
+        onReverse: transaction.canReverseMove
+            ? () async {
+                if (await showHoldingMoveReturn(context, transaction)) {
+                  _reloadHolding();
+                }
+              }
+            : null,
       ),
     );
   }
@@ -544,17 +532,25 @@ class _HoldingDetailPageState extends State<HoldingDetailPage> {
     final theme = Theme.of(context);
     final marketOnly = widget.instrument != null && _purchasedHolding == null;
     final seed = widget.initialHolding;
-    final matchingSeed = seed != null && seed.id == widget.holdingId &&
-        (widget.holdingClientId == null || seed.clientId == widget.holdingClientId);
+    final matchingSeed =
+        seed != null &&
+        seed.id == widget.holdingId &&
+        (widget.holdingClientId == null ||
+            seed.clientId == widget.holdingClientId);
 
     return Scaffold(
       backgroundColor: context.colors.neutralBackground,
       body: FutureBuilder<HoldingItem?>(
-        key: ValueKey((widget.holdingId, widget.holdingClientId, widget.instrument)),
+        key: ValueKey((
+          widget.holdingId,
+          widget.holdingClientId,
+          widget.instrument,
+        )),
         initialData: matchingSeed ? seed : null,
         future: _holdingFuture,
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting && snapshot.data == null) {
+          if (snapshot.connectionState == ConnectionState.waiting &&
+              snapshot.data == null) {
             return const Center(child: CircularProgressIndicator());
           }
 
@@ -637,7 +633,8 @@ class _HoldingDetailPageState extends State<HoldingDetailPage> {
               final displayHolding = marketOnly
                   ? holding.withCurrentPrice(market.currentPriceValue)
                   : holding;
-              final canMoveHolding = !marketOnly &&
+              final canMoveHolding =
+                  !marketOnly &&
                   !displayHolding.isCashLike &&
                   displayHolding.id != null &&
                   displayHolding.assetId != null &&
@@ -992,7 +989,8 @@ class _HoldingDetailPageState extends State<HoldingDetailPage> {
                                   Expanded(
                                     child: AppSecondaryButton(
                                       label: '이동',
-                                      onPressed: () => _moveHolding(displayHolding),
+                                      onPressed: () =>
+                                          _moveHolding(displayHolding),
                                     ),
                                   ),
                                 ],
@@ -1010,152 +1008,70 @@ class _HoldingDetailPageState extends State<HoldingDetailPage> {
                             marketData: MarketDataService.instance,
                             refreshVersion: _priceHistoryRefreshVersion,
                             showAveragePrice: !marketOnly,
-                            quoteReceivedAt: marketOnly ? market.receivedAt : null,
-                          ),
-                        ],
-                        if (loadSupplemental &&
-                            displayHolding.symbol.trim().isNotEmpty &&
-                            (marketOnly || displayHolding.quantity > 0)) ...[
-                          FutureBuilder<CompanyNewsSummaryItem?>(
-                            future: _companyNewsForSymbol(
-                              displayHolding.symbol,
-                            ),
-                            builder: (context, snapshot) {
-                              final item = snapshot.data;
-                              if (snapshot.connectionState !=
-                                      ConnectionState.done ||
-                                  item == null ||
-                                  item.newsCount == 0 ||
-                                  item.summary?.isNotEmpty != true) {
-                                return const SizedBox.shrink();
-                              }
-                              return Padding(
-                                padding: EdgeInsets.only(
-                                  top: context.spacing.md,
-                                ),
-                                child: CompanyNewsSummaryCard(
-                                  title: '종목 뉴스',
-                                  items: [item],
-                                ),
-                              );
-                            },
-                          ),
-                          FutureBuilder<EquityResearchReportSummary?>(
-                            future: _equityResearchForSymbol(
-                              displayHolding.symbol,
-                            ),
-                            builder: (context, snapshot) {
-                              final report = snapshot.data;
-                              if (snapshot.connectionState !=
-                                      ConnectionState.done ||
-                                  report == null) {
-                                return const SizedBox.shrink();
-                              }
-                              return Padding(
-                                padding: EdgeInsets.only(
-                                  top: context.spacing.md,
-                                ),
-                                child: EquityResearchReportCard(
-                                  title: '최신 리서치',
-                                  reports: [report],
-                                ),
-                              );
-                            },
+                            quoteReceivedAt: marketOnly
+                                ? market.receivedAt
+                                : null,
                           ),
                         ],
                         SizedBox(
                           height: context.spacing.md + context.spacing.xs / 2,
                         ),
-                        FutureBuilder<FundMarketDetails?>(
-                          future: _fundDetailsFuture,
-                          builder: (context, fundSnapshot) {
-                            final fundDetails = fundSnapshot.data;
-                            final detailSections = _buildHoldingDetailSections(
-                              assetType: assetType,
-                              holding: displayHolding,
-                              market: market,
-                              fundDetails: fundDetails,
-                              marketOnly: marketOnly,
-                            );
-                            return Column(
-                              children: [
-                                for (final section in detailSections)
-                                  if (!marketOnly ||
-                                      section.title != '보유 정보') ...[
-                                    _CardSection(
-                                      title: section.title,
-                                      child: section.title == '구성 종목'
-                                          ? _FundComponentsList(
-                                              items: fundDetails!.topComponents,
-                                            )
-                                          : Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                if (section.title ==
-                                                    '시장 정보') ...[
-                                                  _MarketRequestStatus(
-                                                    label: '시세',
-                                                    cachedAt: _cachedQuote?.receivedAt,
-                                                    loading: marketLoading,
-                                                    failed:
-                                                        result?.isFallback ??
-                                                        true,
-                                                    unavailableMessage: result?.queueBusy == true
-                                                        ? '시세 요청이 몰렸어요. 잠시 후 다시 시도해 주세요.'
-                                                        : market.hasPrice
-                                                        ? '마지막으로 확인된 시세를 표시하고 있어요.'
-                                                        : '현재 시세를 확인할 수 없어요.',
-                                                    onRetry: () => setState(
-                                                      () =>
-                                                          _requestMarketSnapshot(
-                                                            holding,
-                                                            force: true,
-                                                          ),
-                                                    ),
-                                                  ),
-                                                  if (assetType == '펀드')
-                                                    _MarketRequestStatus(
-                                                      label: 'NAV 상세 정보',
-                                                      loading:
-                                                          fundSnapshot
-                                                              .connectionState ==
-                                                          ConnectionState
-                                                              .waiting,
-                                                      failed:
-                                                          fundDetails == null,
-                                                      onRetry: () => setState(
-                                                        () =>
-                                                            _requestFundDetails(
-                                                              holding,
-                                                            ),
-                                                      ),
-                                                    ),
-                                                ],
-                                                if (section.header != null) ...[
-                                                  section.header!,
-                                                  if (section.items.isNotEmpty)
-                                                    SizedBox(
-                                                      height:
-                                                          context.spacing.sm +
-                                                          context.spacing.xs /
-                                                              4,
-                                                    ),
-                                                ],
-                                                if (section.items.isNotEmpty)
-                                                  _MetricGrid(
-                                                    items: section.items,
-                                                  ),
-                                              ],
-                                            ),
+                        for (final section in _buildHoldingDetailSections(
+                          assetType: assetType,
+                          holding: displayHolding,
+                          market: market,
+                          marketOnly: marketOnly,
+                        ))
+                          if (!marketOnly || section.title != '보유 정보') ...[
+                            _CardSection(
+                              title: section.title,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  if (section.title == '시장 정보') ...[
+                                    _MarketRequestStatus(
+                                      label: '시세',
+                                      cachedAt: _cachedQuote?.receivedAt,
+                                      loading: marketLoading,
+                                      failed: result?.isFallback ?? true,
+                                      unavailableMessage:
+                                          result?.queueBusy == true
+                                          ? '시세 요청이 몰렸어요. 잠시 후 다시 시도해 주세요.'
+                                          : market.hasPrice
+                                          ? '마지막으로 확인된 시세를 표시하고 있어요.'
+                                          : '현재 시세를 확인할 수 없어요.',
+                                      onRetry: () => setState(
+                                        () => _requestMarketSnapshot(
+                                          holding,
+                                          force: true,
+                                        ),
+                                      ),
                                     ),
-                                    SizedBox(height: context.spacing.md),
                                   ],
-                              ],
-                            );
-                          },
-                        ),
+                                  if (section.header != null) ...[
+                                    section.header!,
+                                    if (section.items.isNotEmpty)
+                                      SizedBox(
+                                        height:
+                                            context.spacing.sm +
+                                            context.spacing.xs / 4,
+                                      ),
+                                  ],
+                                  if (section.items.isNotEmpty)
+                                    _MetricGrid(items: section.items),
+                                ],
+                              ),
+                            ),
+                            SizedBox(height: context.spacing.md),
+                          ],
                         if (!marketOnly) ...[
+                          if ((assetType == '주식' || assetType == '코인') &&
+                              displayHolding.quantity > 0 &&
+                              !displayHolding.isHidden &&
+                              displayHolding.symbol.trim().isNotEmpty) ...[
+                            NewsEntry(symbol: displayHolding.symbol),
+                            SizedBox(height: context.spacing.md),
+                          ],
                           _holdingHistory(displayHolding),
                           SizedBox(height: context.spacing.md),
                           _CardSection(
@@ -1686,7 +1602,6 @@ List<_HoldingDetailSection> _buildHoldingDetailSections({
   required String? assetType,
   required HoldingItem holding,
   required HoldingMarketSnapshot market,
-  required FundMarketDetails? fundDetails,
   required bool marketOnly,
 }) {
   final displayPrice = marketOnly && (market.currentPriceValue ?? 0) <= 0
@@ -1851,56 +1766,8 @@ List<_HoldingDetailSection> _buildHoldingDetailSections({
             _MetricTileData(label: '저가', value: market.lowPrice),
             _MetricTileData(label: '거래량', value: market.volume),
             _MetricTileData(label: '거래대금', value: market.turnover),
-            _MetricTileData(label: 'NAV', value: market.nav),
-            _MetricTileData(label: 'NAV 등락률', value: market.navChangeRate),
-            _MetricTileData(
-              label: 'NAV 시가',
-              value: fundDetails?.navOpen ?? '-',
-            ),
-            _MetricTileData(
-              label: 'NAV 고가',
-              value: fundDetails?.navHigh ?? '-',
-            ),
-            _MetricTileData(label: 'NAV 저가', value: fundDetails?.navLow ?? '-'),
           ],
         ),
-        _HoldingDetailSection(
-          title: '밸류에이션',
-          items: [
-            _MetricTileData(label: '괴리율', value: market.disparityRate),
-            _MetricTileData(label: '추적 오차율', value: market.trackingError),
-            _MetricTileData(label: '외국인 보유율', value: market.foreignHoldRate),
-            _MetricTileData(label: '배당 주기', value: market.dividendCycle),
-            _MetricTileData(label: '분류', value: market.etfCategory),
-            _MetricTileData(label: '상장일', value: market.listingDate),
-          ],
-        ),
-        if ((fundDetails?.hasCompleteFundInfo ?? false) &&
-            market.netAssets != '-')
-          _HoldingDetailSection(
-            title: 'ETF / 펀드 정보',
-            items: [
-              _MetricTileData(label: '순자산총액', value: market.netAssets),
-              _MetricTileData(
-                label: 'ETF 순자산총액',
-                value: fundDetails?.netAssetsTotal ?? '-',
-              ),
-              _MetricTileData(
-                label: '구성 종목 수',
-                value: fundDetails?.componentCount ?? '-',
-              ),
-              _MetricTileData(
-                label: '구성종목 시가총액',
-                value: fundDetails?.componentMarketCap ?? '-',
-              ),
-              _MetricTileData(
-                label: 'CU 단위 증권 수',
-                value: fundDetails?.cuUnitCount ?? '-',
-              ),
-            ],
-          ),
-        if (fundDetails != null && fundDetails.topComponents.isNotEmpty)
-          const _HoldingDetailSection(title: '구성 종목', items: []),
       ];
     case '현금':
       return [
@@ -2155,86 +2022,6 @@ class WeekRangeBar extends StatelessWidget {
   }
 }
 
-class _FundComponentsList extends StatelessWidget {
-  const _FundComponentsList({required this.items});
-
-  final List<FundComponentItem> items;
-
-  @override
-  Widget build(BuildContext context) {
-    if (items.isEmpty) {
-      return const Text('이번 시세 응답에 구성 종목 내역이 없어요.');
-    }
-    return Column(
-      children: [
-        for (var index = 0; index < items.length; index++) ...[
-          _FundComponentRow(item: items[index]),
-          if (index != items.length - 1) const Divider(height: 20),
-        ],
-      ],
-    );
-  }
-}
-
-class _FundComponentRow extends StatelessWidget {
-  const _FundComponentRow({required this.item});
-
-  final FundComponentItem item;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(item.name, style: theme.textTheme.titleMedium),
-              const SizedBox(height: 4),
-              Text(
-                item.code,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: context.colors.neutralTextMuted,
-                ),
-              ),
-            ],
-          ),
-        ),
-        SizedBox(width: context.spacing.sm),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Text(
-              item.weight,
-              style: theme.textTheme.titleMedium?.copyWith(
-                color: context.colors.neutralText,
-                fontWeight: AppFontWeights.semibold,
-              ),
-            ),
-            SizedBox(height: context.spacing.xs / 2),
-            Text(
-              item.changeRate,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: _holdingValueStringColor(context, item.changeRate),
-              ),
-            ),
-            SizedBox(height: context.spacing.xs / 2),
-            Text(
-              item.valuationAmount,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: context.colors.neutralText,
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
 class _MetricTile extends StatelessWidget {
   const _MetricTile({required this.label, required this.value});
 
@@ -2328,8 +2115,12 @@ class _TransactionRow extends StatelessWidget {
       groupTag: _HoldingDetailPageState._kSlidableGroupTag,
       onEdit: canEdit ? onEdit : null,
       onReverse: onReverse,
-      onOpenOriginal: transaction.relatedMoveClientId == null ? null :
-          () => showOriginalHoldingMove(context, transaction.relatedMoveClientId!),
+      onOpenOriginal: transaction.relatedMoveClientId == null
+          ? null
+          : () => showOriginalHoldingMove(
+              context,
+              transaction.relatedMoveClientId!,
+            ),
       onOpenSource:
           transaction.moveSourceHoldingId != null &&
               transaction.moveSourceHoldingId != holding.id

@@ -797,7 +797,7 @@ void main() {
       },
     );
 
-    test('parses ETF summary and top component quotes', () async {
+    test('parses ETF summary without a component request', () async {
       final service = MarketDataService.test(
         kisBaseUrl: 'https://kis.test',
         kisAppKey: 'app-key',
@@ -842,50 +842,12 @@ void main() {
             });
           }
 
-          expect(
-            request.url.path.endsWith('/inquire-component-stock-price'),
-            isTrue,
-          );
-          expect(request.headers['tr_id'], 'FHKST121600C0');
-          expect(request.url.queryParameters['FID_COND_SCR_DIV_CODE'], '11216');
-          return jsonResponse({
-            'rt_cd': '0',
-            'output1': {
-              'etf_cnfg_issu_cnt': '2',
-              'etf_cnfg_issu_avls': '1000000000',
-              'etf_ntas_ttam': '123000000000',
-              'etf_cu_unit_scrt_cnt': '50000',
-              'oprc_nav': '10100',
-              'hprc_nav': '10300',
-              'lprc_nav': '10000',
-            },
-            'output2': [
-              {
-                'stck_shrn_iscd': '005930',
-                'hts_kor_isnm': '삼성전자',
-                'stck_prpr': '70000',
-                'prdy_ctrt': '1.2',
-                'prdy_vrss_sign': '2',
-                'etf_cnfg_issu_rlim': '25.5',
-                'etf_vltn_amt': '255000000',
-              },
-              {
-                'stck_shrn_iscd': '000660',
-                'hts_kor_isnm': 'SK하이닉스',
-                'stck_prpr': '150000',
-                'prdy_ctrt': '0.8',
-                'prdy_vrss_sign': '5',
-                'etf_cnfg_issu_rlim': '18.0',
-                'etf_vltn_amt': '180000000',
-              },
-            ],
-          });
+          throw StateError('Unexpected request: ${request.url.path}');
         }),
       );
 
       final snapshot = await service.fetchSnapshot(
         holding(assetType: '펀드', assetTitle: 'KODEX 테스트', symbol: '069500'),
-        includeFundComponents: true,
       );
 
       expect(snapshot.currentPriceValue, 10250);
@@ -893,72 +855,9 @@ void main() {
       expect(snapshot.navChangeRate, '+0.33%');
       expect(snapshot.trackingError, '0.04%');
       expect(snapshot.listingDate, '2020-01-02');
-      expect(snapshot.etfComponentCount, '2');
-      expect(snapshot.hasCompleteEtfFundInfo, isTrue);
-      expect(snapshot.etfTopComponents, hasLength(2));
-      expect(snapshot.etfTopComponents.first.code, '005930');
-      expect(snapshot.etfTopComponents.first.changeRate, '+1.20%');
-      expect(snapshot.etfTopComponents.last.changeRate, '-0.80%');
     });
 
-    test(
-      'can read ETF summary while the independent NAV request is pending',
-      () async {
-        final componentResponse = Completer<http.Response>();
-        final componentRequested = Completer<void>();
-        var tokenRequestCount = 0;
-        final service = MarketDataService.test(
-          kisBaseUrl: 'https://kis.test',
-          kisAppKey: 'app-key',
-          kisAppSecret: 'app-secret',
-          adapter: MockMarketAdapter((request) async {
-            if (request.method == 'POST') {
-              tokenRequestCount += 1;
-              return jsonResponse({
-                'access_token': 'token-1',
-                'expires_in': 3600,
-              });
-            }
-            if (request.url.path.endsWith('/inquire-component-stock-price')) {
-              componentRequested.complete();
-              return componentResponse.future;
-            }
-            return jsonResponse({
-              'rt_cd': '0',
-              'output': {'stck_prpr': '10250', 'stck_prdy_clpr': '10200'},
-            });
-          }),
-        );
-        final fund = holding(assetType: '펀드', symbol: '069500');
-
-        final summaryRequest = service.fetchSnapshot(fund);
-        final detailsRequest = service.fetchFundMarketDetails(fund);
-        await componentRequested.future;
-
-        final summary = await summaryRequest;
-        expect(summary.previousClose, '₩10,200');
-        expect(summary.isFallback, isFalse);
-        expect(componentResponse.isCompleted, isFalse);
-        expect(tokenRequestCount, 1);
-
-        componentResponse.complete(
-          jsonResponse({
-            'rt_cd': '0',
-            'output1': {
-              'oprc_nav': '10100',
-              'hprc_nav': '10300',
-              'lprc_nav': '10000',
-            },
-          }),
-        );
-        final details = await detailsRequest;
-        expect(details?.navOpen, '₩10,100');
-        expect(details?.navHigh, '₩10,300');
-        expect(details?.navLow, '₩10,000');
-      },
-    );
-
-    test('keeps ETF summary when component quote request fails', () async {
+    test('ETF quote does not request components', () async {
       var componentRequestCount = 0;
       final service = MarketDataService.test(
         kisBaseUrl: 'https://kis.test',
@@ -994,18 +893,13 @@ void main() {
 
       final snapshot = await service.fetchSnapshot(
         holding(assetType: '펀드', assetTitle: 'KODEX 테스트', symbol: '069500'),
-        includeFundComponents: true,
       );
 
-      expect(componentRequestCount, 1);
+      expect(componentRequestCount, 0);
       expect(snapshot.currentPriceValue, 10250);
       expect(snapshot.currentPrice, '₩10,250');
       expect(snapshot.nav, '₩10,240');
       expect(snapshot.netAssets, '₩123,000,000,000');
-      expect(snapshot.etfComponentCount, '-');
-      expect(snapshot.etfNetAssetsTotal, '-');
-      expect(snapshot.hasCompleteEtfFundInfo, isFalse);
-      expect(snapshot.etfTopComponents, isEmpty);
     });
 
     test('falls back when ETF summary request fails', () async {
@@ -1040,9 +934,6 @@ void main() {
       expect(snapshot.currentPriceValue, 1000);
       expect(snapshot.currentPrice, '₩1,000');
       expect(snapshot.netAssets, '-');
-      expect(snapshot.etfComponentCount, '-');
-      expect(snapshot.hasCompleteEtfFundInfo, isFalse);
-      expect(snapshot.etfTopComponents, isEmpty);
     });
 
     test(

@@ -4302,6 +4302,47 @@ void main() {
     },
   );
 
+  test('unlinked dividends and interest count as income without adding cash', () async {
+    final asset = await createAsset('주식');
+    final id = await db.createHolding(
+      assetId: asset,
+      currencyCode: 'KRW',
+      exchangeCode: '',
+      name: '배당주',
+      symbol: 'DIV',
+      quantity: 2,
+      averagePrice: 100,
+      currentPrice: 110,
+      note: '',
+    );
+    final account = await db.createCashAccount(
+      assetId: asset,
+      currencyCode: 'KRW',
+      name: '입금 계좌',
+      note: '',
+      balance: 500,
+    );
+    for (final type in ['배당', '이자']) {
+      await db.createTransaction(
+        assetId: asset,
+        holdingId: id,
+        date: '2026.05.21',
+        type: type,
+        name: type,
+        amount: '30',
+        quantity: '',
+        includeInCalculations: true,
+        incomeCashAccountId: null,
+      );
+      expect((await findHolding(account)).quantity, 500);
+    }
+    final period = await db.fetchLedgerPortfolioPerformance(
+      from: DateTime(2026, 5, 21),
+      to: DateTime(2026, 5, 21),
+    );
+    expect(period.incomeAmount, 60);
+  });
+
   test(
     'monthly home figures distinguish deposits from investment income',
     () async {

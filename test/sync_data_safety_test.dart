@@ -250,7 +250,7 @@ void main() {
     expect(id, greaterThan(0));
   });
 
-  test('different ownerless core does not retain local-only review', () async {
+  test('unowned review stays on device outside the new account', () async {
     await asset('다른 계정 자산');
     await db.customStatement('UPDATE assets SET dirty = 0');
     await db.customStatement(
@@ -284,6 +284,11 @@ void main() {
     );
 
     expect(await db.select(db.dailyInvestmentReviews).get(), isEmpty);
+    final archive = await db.customSelect(
+      'SELECT owner, backup FROM local_review_archives',
+    ).getSingle();
+    expect(archive.read<String>('owner'), startsWith('unassigned:'));
+    expect(archive.read<String>('backup'), contains('2026-11-15'));
   });
 
   test('account change during replacement rolls back all deletions', () async {

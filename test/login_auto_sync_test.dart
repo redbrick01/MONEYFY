@@ -42,6 +42,7 @@ void main() {
           : null;
     });
     var coreRequests = 0;
+    final requests = <String>[];
     final supabase = await Supabase.initialize(
       url: url,
       anonKey: 'test-key',
@@ -52,6 +53,7 @@ void main() {
       ),
       httpClient: MockClient((request) async {
         final path = request.url.path;
+        requests.add(path);
         if (path == '/functions/v1/get-sync-local-db') coreRequests++;
         final body = switch (path) {
           '/auth/v1/token' => {
@@ -67,15 +69,6 @@ void main() {
             'assets': [
               {'client_id': 'current-asset', 'title': '현재 계정 자산'},
             ],
-          },
-          '/functions/v1/get-market-news-summary' => {
-            'ok': true,
-            'category': 'general',
-            'found': false,
-          },
-          '/functions/v1/get-user-company-news-summaries' => {
-            'ok': true,
-            'items': [],
           },
           '/functions/v1/get-portfolio-snapshots' => {
             'ok': true,
@@ -143,6 +136,8 @@ void main() {
 
       expect(loginPage, findsNothing);
       expect(coreRequests, 1);
+      expect(requests.where((path) => path.contains('news')), isEmpty);
+      expect(requests, contains('/functions/v1/get-portfolio-snapshots'));
       expect(await db.localDataOwner(), currentUser);
       expect((await db.select(db.assets).get()).single.title, '현재 계정 자산');
       expect(await db.select(db.dailyInvestmentReviews).get(), isEmpty);

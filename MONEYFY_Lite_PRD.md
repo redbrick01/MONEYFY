@@ -1,1 +1,0 @@
-MONEYFY_Lite_PRD_v2.0.md

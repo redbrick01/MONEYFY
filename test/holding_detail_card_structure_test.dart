@@ -33,7 +33,7 @@ void main() {
     expect(gridSource, contains('VerticalDivider('));
   });
 
-  test('ETF fund info card requires every value to be available', () {
+  test('funds keep market quotes without supplemental details', () {
     final source = File(
       'lib/features/portfolio/screens/holding_detail_page.dart',
     ).readAsStringSync();
@@ -44,9 +44,11 @@ void main() {
     final cashCaseStart = source.indexOf("case '현금':", fundCaseStart);
     final fundCaseSource = source.substring(fundCaseStart, cashCaseStart);
 
-    expect(fundCaseSource, contains('fundDetails?.hasCompleteFundInfo'));
-    expect(fundCaseSource, contains("market.netAssets != '-'"));
-    expect(fundCaseSource, contains("title: 'ETF / 펀드 정보'"));
+    expect(fundCaseSource, contains("title: '시장 정보'"));
+    expect(fundCaseSource, contains("title: '52주 범위'"));
+    expect(fundCaseSource, isNot(contains("title: 'ETF / 펀드 정보'")));
+    expect(fundCaseSource, isNot(contains("title: '구성 종목'")));
+    expect(fundCaseSource, isNot(contains('NAV')));
   });
 }
 

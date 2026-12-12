@@ -2,53 +2,6 @@ import 'package:moneyfy/utils/display_currency.dart';
 
 import 'asset_item.dart';
 
-class FundComponentItem {
-  const FundComponentItem({
-    required this.code,
-    required this.name,
-    required this.price,
-    required this.changeRate,
-    required this.weight,
-    required this.valuationAmount,
-  });
-
-  final String code;
-  final String name;
-  final String price;
-  final String changeRate;
-  final String weight;
-  final String valuationAmount;
-}
-
-class FundMarketDetails {
-  const FundMarketDetails({
-    required this.componentCount,
-    required this.componentMarketCap,
-    required this.netAssetsTotal,
-    required this.cuUnitCount,
-    required this.navOpen,
-    required this.navHigh,
-    required this.navLow,
-    required this.topComponents,
-  });
-
-  final String componentCount;
-  final String componentMarketCap;
-  final String netAssetsTotal;
-  final String cuUnitCount;
-  final String navOpen;
-  final String navHigh;
-  final String navLow;
-  final List<FundComponentItem> topComponents;
-
-  bool get hasCompleteFundInfo => [
-    netAssetsTotal,
-    componentCount,
-    componentMarketCap,
-    cuUnitCount,
-  ].every((value) => value.trim().isNotEmpty && value.trim() != '-');
-}
-
 typedef HoldingQuoteReads = ({
   Stopwatch watch,
   Future<HoldingMarketSnapshot> stored,
@@ -96,7 +49,6 @@ class HoldingMarketSnapshot {
     required this.bestBidPrice,
     required this.bestAskQty,
     required this.bestBidQty,
-    this.fundDetails,
     this.isFallback = false,
     this.queueBusy = false,
     this.exchangeNotFound = false,
@@ -201,23 +153,7 @@ class HoldingMarketSnapshot {
   final String bestBidPrice;
   final String bestAskQty;
   final String bestBidQty;
-  final FundMarketDetails? fundDetails;
   final bool isFallback;
   final bool queueBusy;
   final bool exchangeNotFound;
-
-  String get etfComponentCount => fundDetails?.componentCount ?? '-';
-  String get etfComponentMarketCap => fundDetails?.componentMarketCap ?? '-';
-  String get etfNetAssetsTotal => fundDetails?.netAssetsTotal ?? '-';
-  String get etfCuUnitCount => fundDetails?.cuUnitCount ?? '-';
-  String get etfNavOpen => fundDetails?.navOpen ?? '-';
-  String get etfNavHigh => fundDetails?.navHigh ?? '-';
-  String get etfNavLow => fundDetails?.navLow ?? '-';
-  List<FundComponentItem> get etfTopComponents =>
-      fundDetails?.topComponents ?? const [];
-
-  bool get hasCompleteEtfFundInfo =>
-      netAssets.trim().isNotEmpty &&
-      netAssets.trim() != '-' &&
-      (fundDetails?.hasCompleteFundInfo ?? false);
 }
