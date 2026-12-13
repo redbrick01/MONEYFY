@@ -1,67 +1,62 @@
-# Moneyfy
+# MONEYFY
 
-[최종 기획서](docs/submission/MONEYFY_PRD.md)
+### [앱 다운로드 및 설치 ↗](https://moneyfy-three.vercel.app/)　·　[프로젝트 기획서 보기](docs/submission/MONEYFY_PRD.md)
 
-투자 자산과 현금 계좌를 한곳에서 관리하는 포트폴리오 앱입니다. 매수·매도와 입출금을 기록하면 보유 수량, 원가, 실현손익, 현금 잔액에 반영됩니다. 일별 스냅샷으로 과거의 자산 구성도 다시 볼 수 있습니다.
+MONEYFY는 여러 계좌에 흩어진 현금과 투자 자산을 한눈에 보여주는 Flutter 기반 자산관리 앱입니다. 현재 자산 비중과 목표 비중의 차이를 금액으로 확인해 다음 저축액을 어디에 얼마나 배분할지 계획할 수 있습니다.
 
-**[MONEYFY 다운로드](https://moneyfy-three.vercel.app/)** · **[설치 파일 및 릴리스 노트](https://github.com/redbrick01/MONEYFY/releases)**
+[![Flutter CI](https://github.com/redbrick01/MONEYFY/actions/workflows/flutter-ci.yml/badge.svg?branch=main)](https://github.com/redbrick01/MONEYFY/actions/workflows/flutter-ci.yml)
+[![Release](https://img.shields.io/github/v/release/redbrick01/MONEYFY?label=release)](https://github.com/redbrick01/MONEYFY/releases/latest)
 
-## 내 기기에 설치하기
+## 프로젝트 구조
 
-다운로드 페이지에서 운영체제에 맞는 설치 파일을 선택하세요. Android는 기존 앱과 별도로 설치됩니다. 기존 앱의 로컬 기록은 동기화를 마친 뒤 새 앱에서 같은 계정으로 로그인해 확인하세요. 다운로드 페이지와 앱의 My 탭은 모두 이 저장소의 최신 정식 릴리스를 조회합니다.
+| 경로 | 역할 |
+| --- | --- |
+| [lib/main.dart](lib/main.dart) · [navigation](lib/navigation) | 앱 초기화와 화면 라우팅 |
+| [lib/features](lib/features) | 자산·포트폴리오, 거래, 뉴스, 계정 등 기능별 화면과 서비스 |
+| [lib/db](lib/db) | Drift 기반 SQLite 스키마, 거래 원장, 잔고 재계산 |
+| [lib/design_system](lib/design_system) · [components](lib/components) | 테마, 디자인 토큰, 공통 UI |
+| [supabase](supabase) | PostgreSQL 마이그레이션, Edge Functions, 백엔드 테스트 |
+| [test](test) | Flutter 단위 테스트와 위젯 테스트 |
+| [distribution](distribution) | Vercel에 배포하는 정적 다운로드 페이지 |
 
-| 기기 | 설치 파일 | 설치 방법 |
-| --- | --- | --- |
-| Windows x64 | `moneyfy-windows-x64.zip` | 압축을 모두 풀고 같은 폴더의 DLL과 `data` 폴더를 그대로 둔 채 `moneyfy.exe`를 실행합니다. |
-| macOS · Apple Silicon | `moneyfy-macos-arm64.zip` | 압축을 풀고 `Moneyfy.app`을 응용 프로그램 폴더로 옮깁니다. Apple 공증 전 빌드이므로 실행이 제한될 수 있습니다. |
-| Linux x86_64 | `moneyfy-linux-x64.tar.gz` | 압축을 푼 폴더에서 `./moneyfy`를 실행합니다. Ubuntu 24.04에서 빌드하며 GTK 3와 libsecret이 필요합니다. |
-| Android | `moneyfy-android.apk` | 기기에서 APK를 열고 설치 안내를 따릅니다. |
+거래와 보유 내역은 기기의 SQLite에 저장합니다. 앱 시작 시 [StartupGate](lib/features/auth/screens/startup_gate.dart)가 로그인 계정과 로컬 데이터 소유자를 확인합니다. [SyncService](lib/features/sync/services/sync_service.dart)는 Supabase Edge Functions를 통해 기기와 서버의 변경 사항을 동기화합니다. 자세한 처리 순서는 [거래 원장과 동기화](docs/data_and_sync.md)를 참고하세요.
 
-iPhone용 공개 배포는 보류 중입니다. 개발용 iPhone에는 아래의 USB 설치 절차를 사용할 수 있습니다.
+[개발 문서 전체 보기](docs/README.md)
 
-## 포트폴리오 기록하기
+## 로컬 실행
 
-1. **포트폴**에서 현금 계좌와 보유 종목을 관리합니다. 종목별 평가액과 거래 내역도 여기서 확인합니다.
-2. **거래**에서 매수·매도, 배당·이자, 입출금, 이체·환전을 기록합니다. **홈**에서 거래가 반영된 총자산과 손익, 자산군별 비중을 확인합니다.
-3. **홈 → 일별 기록**에서 달력이나 목록의 날짜를 선택하면 해당 날짜의 보유 자산과 평가액을 확인할 수 있습니다.
-
-거래와 보유 내역은 기기의 SQLite 데이터베이스에 저장됩니다. 여러 기기에서 같은 포트폴리오를 사용하려면 **My**에서 같은 계정으로 로그인하고 동기화 상태를 확인하세요.
-
-## 소스에서 실행하기
-
-Flutter SDK와 대상 플랫폼의 개발 도구를 설치한 뒤 저장소 루트에서 실행합니다. 정적 분석과 테스트를 수행하는 CI의 Flutter 버전은 `3.47.9`입니다.
+Flutter SDK와 대상 플랫폼의 개발 도구가 필요합니다. [CI](.github/workflows/flutter-ci.yml)의 정적 분석과 테스트는 Flutter `3.47.9`에서 실행합니다.
 
 ```sh
+git clone https://github.com/redbrick01/MONEYFY.git
+cd MONEYFY
 flutter pub get
 flutter devices
-flutter run -d <device-id>
+flutter run
 ```
 
-`<device-id>`에는 `flutter devices`가 표시한 기기 ID를 입력합니다. 로그인과 동기화를 개발하려면 [설정 예시](assets/config.example.json)를 `assets/config.json`으로 복사하고 `SUPABASE_URL`과 `SUPABASE_ANON_KEY`를 지정한 뒤 다시 실행하세요.
+기기가 여러 대라면 `flutter run -d <device-id>`로 지정합니다. 개발용 iPhone의 USB 설치는 [설치 스크립트](scripts/install_ios_usb.command)를 참고하세요.
 
-**iPhone USB 설치**에는 macOS, Xcode 개발 서명, USB로 연결한 iOS 15 이상 기기가 필요합니다. iPhone에서 Mac을 신뢰하고, 개발자 모드가 제공되는 기기에서는 해당 모드를 켠 뒤 실행합니다.
+### Supabase 설정
 
-```sh
-./scripts/install_ios_usb.command
-```
+로그인, 기기 간 동기화, 뉴스 조회를 사용하려면 [설정 예시](assets/config.example.json)를 `assets/config.json`으로 복사합니다. 개발용 프로젝트의 `SUPABASE_URL`과 `SUPABASE_ANON_KEY`를 입력한 뒤 앱을 다시 실행합니다. 백엔드 구성은 [Supabase 문서](supabase/README.md)를 참고하세요.
 
-**변경 사항 검증**에는 다음 명령을 사용합니다. Drift 테이블을 수정했다면 먼저 `dart run build_runner build --delete-conflicting-outputs`로 생성 코드를 갱신하세요.
+> [!WARNING]
+> `assets/config.json`은 Git에서 제외되지만 빌드한 앱에는 포함됩니다. `service_role` 키나 서버 전용 비밀값을 넣지 마세요.
+
+## 변경 사항 검증
+
+Drift 테이블을 변경했다면 `dart run build_runner build --delete-conflicting-outputs`로 생성 코드를 먼저 갱신합니다. 디자인 토큰 검사에는 `ripgrep`이 필요합니다.
 
 ```sh
 flutter analyze
+tools/check_design_token_guardrails.sh --self-test
+tools/check_design_token_guardrails.sh
 flutter test
 ```
 
-## 다운로드 페이지와 앱 릴리스
+## 릴리스
 
-Vercel은 [distribution](distribution)의 정적 다운로드 페이지를 제공합니다. Vercel 프로젝트의 Root Directory는 `distribution`이며, 이 디렉터리를 그대로 게시하도록 [vercel.json](distribution/vercel.json)에 설정되어 있습니다.
+`v1.2.3` 또는 `v1.2.3-build.4` 형식의 태그를 푸시하면 [릴리스 워크플로](.github/workflows/release.yml)가 Android, Windows, macOS, Linux 설치 파일을 빌드해 GitHub Releases 초안에 첨부합니다. 파일 검증 후 초안을 정식 공개하면 [다운로드 페이지](distribution/downloads.js)와 [앱 업데이트 서비스](lib/features/account/services/app_update_service.dart)가 같은 버전을 조회합니다.
 
-앱 설치 파일은 GitHub Releases에서 제공합니다. `v1.2.3` 또는 `v1.2.3-build.4` 형식의 태그를 푸시하면 [릴리스 워크플로](.github/workflows/release.yml)가 태그의 버전을 네 플랫폼의 앱에 반영하고 패키지를 릴리스 초안에 첨부합니다. 설치 파일을 검증한 뒤 초안을 정식 공개합니다. 앱에는 태그 버전 전체를 표시하며, 운영체제용 버전에는 숫자 버전과 GitHub Actions 실행 번호를 기록합니다. [다운로드 페이지](distribution/downloads.js)는 열릴 때마다 최신 릴리스에서 운영체제에 맞는 파일을 찾습니다.
-
-설치한 앱에서 **My** 탭을 열면 새 버전을 자동으로 확인합니다. 이 기기용 업데이트가 있으면 탭 상단 카드에서 설치 파일을 바로 받을 수 있습니다. 다운로드한 파일은 위의 기기별 안내에 따라 설치하세요. 이 기능이 추가되기 전에 설치한 앱은 새 버전을 한 번 직접 받아야 합니다.
-
-## 개발 문서
-
-- [기능별 앱 코드](lib/features) · [프로젝트 문서 색인](docs/README.md)
-- [거래 원장과 동기화 흐름](docs/data_and_sync.md) · [백엔드 구성](supabase/README.md)
-- [macOS 앱을 MCP로 연결하기](tools/moneyfy-mcp/README.md)
+Vercel 프로젝트의 Root Directory는 `distribution`입니다. 앱 빌드와 별도로 [정적 페이지 설정](distribution/vercel.json)을 적용합니다.
