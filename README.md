@@ -7,6 +7,10 @@ MONEYFY는 여러 계좌에 흩어진 현금과 투자 자산을 한눈에 보�
 [![Flutter CI](https://github.com/redbrick01/MONEYFY/actions/workflows/flutter-ci.yml/badge.svg?branch=main)](https://github.com/redbrick01/MONEYFY/actions/workflows/flutter-ci.yml)
 [![Release](https://img.shields.io/github/v/release/redbrick01/MONEYFY?label=release)](https://github.com/redbrick01/MONEYFY/releases/latest)
 
+## 개발 동기
+
+자산관리 앱은 많지만, 부가 기능이 많고 메뉴가 복잡해 정작 내 자산이 어디에 얼마나 있는지 파악하기 어려웠습니다. MONEYFY를 만들면서 가장 중요하게 생각한 건 단순함이었습니다. 여러 메뉴를 오가지 않고도 총자산과 자산 구성을 한눈에 볼 수 있도록 화면을 설계했습니다.
+
 ## 프로젝트 구조
 
 | 경로 | 역할 |
