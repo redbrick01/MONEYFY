@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<meta name="description" content="머니파이의 기획 의도와 자산 관리 방식, 직접 입력해야 하는 정보와 앞으로의 개선 과제를 소개합니다.">
+<title>서비스 소개 · Moneyfy</title>
+<link rel="icon" href="assets/moneyfy.png">
+<link rel="preload" href="assets/SUIT-Bold.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="style.css">
+
+</head>
+<body id="top">
+<svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true"><defs>
+<symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4q0 2 2 2h12q2 0 2-2v-4"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+</defs></svg>
+<header><div class="wrap top">
+<a class="brand" href="./" aria-label="Moneyfy 처음으로"><img src="assets/moneyfy.png" width="38" height="38" alt=""><span><b>M</b>oney<b>f</b>y</span></a>
+<nav aria-label="주 메뉴"><a href="about.html" aria-current="page">서비스 소개</a><a href="./#features">주요 기능</a><a href="./#install">설치 안내</a><a href="./#faq">자주 묻는 질문</a></nav>
+<a href="./#install" class="primary small"><svg><use href="#down"/></svg>다운로드</a>
+</div></header>
+<main class="about">
+<section class="purpose">
+<div class="wrap story-grid">
+<div>
+<p class="eyebrow">기획 의도</p>
+<h1>내 돈이 어디에 얼마나<br>있는지 <em>한눈에.</em></h1>
+<p>월급날, 이번엔 얼마를 저축하고 얼마를 투자할지 정하려면 먼저 은행과 증권사 앱을 번갈아 열어야 했어요.</p>
+<p>자산관리 앱에서도 여러 메뉴를 거쳐야 원하는 숫자를 찾을 수 있었어요. 그래서 머니파이는 <strong>지금 가진 자산과 내가 정한 목표</strong>를 한눈에 비교할 수 있도록 만들었어요.</p>
+</div>
+<figure class="allocation">
+<figcaption>현금 비중 <span>체험 계정 예시</span></figcaption>
+<div class="ratio">현재 <b>6.4%</b></div>
+<div class="track"><i></i></div>
+<div class="ratio">목표 <b>10.0%</b></div>
+<div class="track target"><i></i></div>
+<p>현재 총자산 기준으로 목표까지<br><strong>584,504원</strong>이 부족해요.</p>
+<a href="./#features">앱 화면에서 비중 비교하기 <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+</figure>
+</div>
+</section>
+<section class="wrap story-grid">
+<div><p class="eyebrow">문제 정의</p><h2>계좌를 하나씩 보면<br>무엇을 놓치게 될까요?</h2></div>
+<dl>
+<div><dt>대상</dt><dd>여러 은행과 증권사에 자산을 나눠 두고, 저축과 투자 계획을 직접 세우는 사람을 위해 만들었어요.</dd></div>
+<div><dt>문제</dt><dd>계좌별 잔액은 알아도 전체 자산 중 현금과 투자 자산의 비중을 파악하기 어려워요. 다음 월급을 어디에 얼마나 배분할지 정하기도 어렵죠.</dd></div>
+<div><dt>원인</dt><dd>금융기관마다 잔액과 보유 내역이 흩어져 있어요. 원화와 달러를 같은 기준으로 환산하고 자산별 비중을 직접 계산해야 해요.</dd></div>
+<div><dt>해결책</dt><dd>등록한 자산을 원화로 합산해 홈에 보여줘요. 포트폴리오에서 목표 비중을 정하면 자산별로 얼마가 부족하거나 초과하는지 확인할 수 있어요.</dd></div>
+</dl>
+</section>
+<section class="limits">
+<div class="wrap story-grid">
+<div><p class="eyebrow">현재의 한계와 향후 과제</p><h2>거래 내역은 아직<br>직접 입력해야 해요.</h2>
+<p>현재 마이데이터 연동을 지원하지 않아 은행과 증권사의 잔액이나 거래 내역을 자동으로 불러올 수 없어요. 기록이 빠지거나 잘못 입력되면 앱에 표시되는 자산과 수익률이 실제와 달라질 수 있어요.</p></div>
+<dl>
+<div><dt>직접 입력</dt><dd>처음에는 현금 잔액과 보유 종목의 수량, 평균 매수가를 등록해요. 이후 입출금, 매매, 배당 내역도 직접 기록해요.</dd></div>
+<div><dt>자동 처리</dt><dd>주가와 환율을 조회하고 기록한 거래를 바탕으로 보유 수량, 평균 매수가, 평가액과 수익률을 계산해요. 일별 자산 변화도 기록해요.</dd></div>
+<div><dt>개선 방향</dt><dd>CSV·엑셀 파일로 거래를 한꺼번에 등록하거나 거래 내역 이미지에서 글자를 읽어 입력하는 방법을 검토할 예정이에요. 장기적으로는 마이데이터 연동 가능성도 살펴볼 계획이에요.</dd></div>
+</dl>
+</div>
+</section>
+<section class="wrap section">
+<h2>6개월간의 예시 자산으로<br>직접 계획을 세워 보세요.</h2>
+<p>앱 설치 후 ‘체험 계정으로 시작하기’를 선택하면 회원가입 없이 이용할 수 있어요.</p>
+<a class="primary" href="./#install"><svg aria-hidden="true"><use href="#down"/></svg>앱 다운로드</a>
+</section>
+</main>
+<footer><div class="wrap"><strong>Moneyfy</strong><a href="https://github.com/redbrick01/MONEYFY">GitHub ↗</a><a href="https://github.com/redbrick01/MONEYFY/blob/main/docs/submission/MONEYFY_PRD.md">기획서 ↗</a><a href="https://github.com/redbrick01/MONEYFY/releases">릴리스 노트 ↗</a></div></footer>
+</body></html>
