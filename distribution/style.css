@@ -1276,3 +1276,66 @@ nav [aria-current="page"] {
   .top .small svg { display: none; }
   .about h1 { font-size: 29px; }
 }
+
+#mcp {
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 17px;
+  line-height: 1.75;
+}
+#mcp h2, #mcp summary {
+  color: var(--ink);
+}
+#mcp h2 + p {
+  margin: 24px 0 8px;
+  font-size: 21px;
+  font-weight: 700;
+  color: #265af2;
+}
+#mcp details + details {
+  border-top: 1px solid var(--line);
+}
+#mcp ol {
+  margin: 0;
+  padding-left: 1.35em;
+}
+#mcp li + li {
+  margin-top: 12px;
+}
+#mcp li::marker {
+  color: var(--blue);
+  font-weight: 700;
+}
+#mcp details p, #mcp ol {
+  padding-bottom: 20px;
+}
+.share {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+
+.mcp-shots {
+  display: flex;
+  gap: 4%;
+  margin-bottom: 24px;
+}
+.mcp-shots img {
+  width: 48%;
+  height: auto;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+}
+@media (max-width: 540px) {
+  .mcp-shots {
+    flex-direction: column;
+    gap: 16px;
+    align-items: center;
+  }
+  .mcp-shots img { width: min(100%, 320px); }
+}
+#mcp h2 + p ~ p {
+  margin-top: 16px;
+}
+@media (min-width: 761px) and (max-width: 1000px) {
+  nav { gap: 16px; font-size: 14px; }
+}

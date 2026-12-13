@@ -155,6 +155,74 @@ void main() {
     },
   );
 
+  test(
+    'missing confirmation refuses additions and account switches cancel writes',
+    () async {
+      final args = transfer('scope_approval_01', 500);
+      final locked = LocalMcpBridge(
+        db: db,
+        userId: () => user,
+        sync: acknowledge,
+      );
+      await expectLater(
+        locked.execute('transfer_cash', args),
+        throwsStateError,
+      );
+      await expectLater(
+        locked.execute('create_cash_account', {
+          'asset_id': asset,
+          'name': '승인 전',
+          'currency': 'KRW',
+          'request_id': 'scope_account_01',
+        }),
+        throwsStateError,
+      );
+      expect(
+        (await db.select(db.cashAccounts).get()).where((a) => a.name == '승인 전'),
+        isEmpty,
+      );
+      final switched = LocalMcpBridge(
+        db: db,
+        userId: () => user,
+        sync: acknowledge,
+        confirmChange: (_) async {
+          user = 'different';
+          return true;
+        },
+      );
+      await expectLater(
+        switched.execute('transfer_cash', args),
+        throwsStateError,
+      );
+      expect(await balance(source), 10000);
+    },
+  );
+
+  test(
+    'status can verify the connection without granting private data access',
+    () async {
+      var asked = false;
+      final guarded = LocalMcpBridge(
+        db: db,
+        userId: () => user,
+        sync: acknowledge,
+        authorize: () async {
+          asked = true;
+          return false;
+        },
+      );
+      expect((await guarded.execute('get_status', {}))['data_ready'], true);
+      expect(asked, false);
+      await expectLater(guarded.execute('list_assets', {}), throwsStateError);
+      expect(asked, true);
+      await expectLater(
+        guarded.execute('transfer_cash', transfer('denied_access', 500)),
+        throwsStateError,
+      );
+      expect(await balance(source), 10000);
+    },
+  );
+
   testWidgets('the MONEYFY approval dialog returns the user’s choice', (
     tester,
   ) async {
@@ -445,6 +513,7 @@ void main() {
         db: db,
         userId: () => user,
         sync: acknowledge,
+        confirmChange: (_) async => true,
       );
       final retry = await restarted.execute('retry_sync', {
         'request_id': 'transfer_002',
@@ -564,6 +633,7 @@ void main() {
       bridge = LocalMcpBridge(
         db: db,
         userId: () => user,
+        confirmChange: (_) async => true,
         sync: (user) async => true,
       );
       final result = await bridge.execute(

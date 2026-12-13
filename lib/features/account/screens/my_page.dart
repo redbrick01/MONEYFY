@@ -1,3 +1,5 @@
+import 'dart:io';
+import 'package:moneyfy/features/mcp/mcp_settings.dart';
 import 'package:moneyfy/features/demo/demo_controls.dart';
 import 'package:moneyfy/features/account/widgets/app_update_setting.dart';
 import 'package:moneyfy/features/account/widgets/monthly_pivot_setting.dart';
@@ -63,7 +65,18 @@ class _MyPageBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final updateSetting = AppUpdateSetting(isActive: isActive);
-    if (AppDatabase.isDemo) return const DemoSettings();
+    if (AppDatabase.isDemo) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const DemoSettings(),
+          if (Platform.isMacOS || Platform.isWindows) ...[
+            SizedBox(height: context.spacing.sectionGap),
+            const McpSettings(),
+          ],
+        ],
+      );
+    }
     if (!AuthService.isConfigured) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -495,6 +508,10 @@ class _LoggedInViewState extends State<_LoggedInView> {
           ),
         ),
         SizedBox(height: context.spacing.sectionGap),
+        if (Platform.isMacOS || Platform.isWindows) ...[
+          const McpSettings(),
+          SizedBox(height: context.spacing.sectionGap),
+        ],
         SectionCard(
           title: '계정 및 데이터',
           child: Column(

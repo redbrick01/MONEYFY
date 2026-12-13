@@ -19,6 +19,7 @@ Future<void> main() async {
   final token = Platform.isMacOS ? await _localMcpToken() : null;
   if (token != null) {
     String? readyUser() =>
+        !AppDatabase.isDemo &&
         AppDataLifecycleService.startupChecked &&
             !AppDataLifecycleService.state.value.isReplacing
         ? AuthService.currentUser?.id

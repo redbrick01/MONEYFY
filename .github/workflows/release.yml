@@ -73,6 +73,11 @@ jobs:
         run: |
           flutter build windows --release "--dart-define=MONEYFY_RELEASE_VERSION=$env:MONEYFY_RELEASE_VERSION"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:MONEYFY_TEST_SERVER = (Resolve-Path 'build/windows/x64/runner/Release/data/flutter_assets/tools/moneyfy-mcp/server.mjs').Path
+          node --check $env:MONEYFY_TEST_SERVER
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          flutter test --no-pub --reporter expanded test/mcp_prompt_test.dart test/mcp_demo_session_test.dart test/local_mcp_bridge_test.dart
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Compress-Archive build/windows/x64/runner/Release/* out/moneyfy-windows-x64.zip
       - if: matrix.target == 'linux'
         run: |
@@ -81,6 +86,7 @@ jobs:
       - if: matrix.target == 'macos'
         run: |
           flutter build macos --release --dart-define=MONEYFY_RELEASE_VERSION="$MONEYFY_RELEASE_VERSION"
+          test -f build/macos/Build/Products/Release/Moneyfy.app/Contents/Frameworks/App.framework/Resources/flutter_assets/tools/moneyfy-mcp/server.mjs
           lipo build/macos/Build/Products/Release/Moneyfy.app/Contents/MacOS/Moneyfy -verify_arch arm64
           ditto -c -k --sequesterRsrc --keepParent build/macos/Build/Products/Release/Moneyfy.app out/moneyfy-macos-arm64.zip
       - uses: actions/upload-artifact@v4

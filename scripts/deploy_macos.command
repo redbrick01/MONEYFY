@@ -62,8 +62,6 @@ if s.count(needle) != 1: raise SystemExit("Podfile 형식이 바뀌었습니다.
 p.write_text(s.replace(needle, needle + "    target.build_configurations.each do |config|\n      config.build_settings[\x27MACOSX_DEPLOYMENT_TARGET\x27] = \x2712.0\x27\n    end\n"))'
 
 echo "Moneyfy macOS 릴리스 빌드 중..."
-# Enable the listener only in this personal installation build.
-/usr/libexec/PlistBuddy -c 'Add :com.apple.security.network.server bool true' macos/Runner/Release.entitlements
 flutter build macos --release --dart-define=MONEYFY_MCP_INSTALLED=true
 
 APP="build/macos/Build/Products/Release/Moneyfy.app"

@@ -26,7 +26,7 @@
 </defs></svg>
 <header><div class="wrap top">
 <a class="brand" href="#top" aria-label="Moneyfy 처음으로"><img src="assets/moneyfy.png" width="38" height="38" alt=""><span><b>M</b>oney<b>f</b>y</span></a>
-<nav aria-label="주 메뉴"><a href="about.html">서비스 소개</a><a href="#features">주요 기능</a><a href="#install">설치 안내</a><a href="#faq">자주 묻는 질문</a></nav>
+<nav aria-label="주 메뉴"><a href="about.html">서비스 소개</a><a href="#features">주요 기능</a><a href="#mcp">MCP 연동</a><a href="#install">설치 안내</a><a href="#faq">자주 묻는 질문</a></nav>
 <a href="#install" class="primary small"><svg><use href="#down"/></svg>다운로드</a>
 </div></header>
 <main>
@@ -100,6 +100,36 @@
 </div>
 </div>
 </section>
+<section id="mcp" class="wrap story-grid" aria-labelledby="mcp-heading">
+<div>
+<p class="eyebrow">Windows·macOS v1.1.0부터</p>
+<h2 id="mcp-heading">MCP로 AI와<br>머니파이를 연결하세요</h2>
+<p>“이번 달에 배당금을 얼마나 받았어?”</p>
+<p>MCP(Model Context Protocol)는 AI 앱이 다른 프로그램의 기능을 사용할 수 있도록 연결하는 표준이에요. 머니파이를 연결하면 대화로 자산 구성을 확인하고 거래 내역을 찾거나 기록할 수 있어요.</p>
+<p>연동은 선택 사항이에요. AI 없이도 머니파이의 자산 관리와 포트폴리오 계획 기능을 모두 사용할 수 있어요.</p>
+</div>
+<div>
+<details open><summary>처음 연결하는 방법</summary>
+<ol>
+<li>Windows에서는 ZIP 전체를 풀고 moneyfy.exe를 실행하세요. Mac에서는 Moneyfy.app을 응용 프로그램 폴더로 옮겨 여세요.</li>
+<li>체험 계정으로 시작하거나 로그인한 뒤 <b>My에서 MCP 연동</b>을 누르면 설치 프롬프트가 복사돼요.</li>
+<li>같은 컴퓨터에서 사용하는 AI 앱에 붙여넣고 전송하세요. AI가 설치와 연결 확인을 도와줘요.</li>
+</ol>
+<p>Node.js 18 이상과 Codex처럼 로컬 MCP(stdio)를 지원하는 AI 앱이 필요해요. 설정 변경 권한이 없으면 AI가 설치 방법만 안내할 수 있어요.</p></details>
+<details><summary>체험 계정으로 연습하기</summary>
+<p>AI에 “moneyfy-app으로 내 자산 구성을 보여 줘”라고 요청하세요. 이어서 “생활비 통장에 오늘 1만 원을 입금한 내역을 기록해 줘”라고 입력하고 앱에서 승인하거나 취소해 보세요. 실제 송금이나 주문은 일어나지 않아요.</p>
+<div class="mcp-shots">
+<img src="assets/screens/mcp.png" width="975" height="2110" loading="lazy" alt="My에서 MCP 연동을 눌러 설치 프롬프트를 복사한 화면">
+<img src="assets/screens/approval.png" width="975" height="2110" loading="lazy" alt="생활비 통장에 1만 원을 입금하는 기록을 승인하거나 취소하는 화면">
+</div></details>
+<details><summary>연결이 안 되면 어떻게 하나요?</summary>
+<p>머니파이를 열어 둔 채 AI에 “moneyfy-app의 get_status로 연결 상태를 확인해 줘”라고 요청하세요. 앱 연결과 데이터 준비가 모두 완료돼야 사용할 수 있어요.</p>
+<p>앱을 다른 폴더로 옮겼다면 새 설치 프롬프트로 경로를 갱신하세요. 원격 MCP만 지원하는 채팅에서는 연결할 수 없어요.</p></details>
+<details><summary>AI가 볼 수 있는 정보와 연결 종료</summary>
+<p>개인 계정은 첫 조회 전 앱에서 허용해야 해요. 이후 AI가 자산과 거래를 조회할 수 있고 결과는 AI 서비스로 전달될 수 있어요. 기록 변경은 매번 승인해요.</p>
+<p>복사 알림에서 ‘연동 끄기’를 선택하면 연결이 끊겨요. 앱을 다시 열거나 계정을 바꾸면 My에서 MCP 연동을 다시 눌러 주세요.</p></details>
+</div>
+</section>
 <section id="install" class="section">
 <div class="wrap">
 <p class="eyebrow">DOWNLOAD</p><h2>내 기기에 설치하기</h2>
@@ -114,7 +144,7 @@
 <strong>회원가입 없이 체험하기</strong>
 <p>앱 설치 후 홈이나 My에서 <b>체험 계정으로 시작하기</b>를 선택하세요. 6개월간의 예시 투자 내역으로 거래를 기록하고 포트폴리오를 계획해 볼 수 있어요.</p>
 </aside>
-<div class="share"><button id="copy">설치 페이지 주소 복사</button><a href="https://github.com/redbrick01/MONEYFY/releases">릴리스 노트 ↗</a></div>
+<div class="share"><a href="#mcp">MCP 연동 방법</a><button id="copy">설치 페이지 주소 복사</button><a href="https://github.com/redbrick01/MONEYFY/releases">릴리스 노트 ↗</a></div>
 <input id="address" aria-label="설치 페이지 주소" hidden readonly>
 <noscript><a href="https://github.com/redbrick01/MONEYFY/releases">GitHub Releases에서 기기별 설치 파일 받기</a></noscript>
 </div></section>

@@ -30,7 +30,7 @@ const fields = {
   note: {type:'string'},
 };
 const definitions = [
-  ['get_status','MONEYFY 브리지 연결, 앱 로그인, 데이터 준비, 동기화 진행 및 미반영 변경 여부 확인',[],[]],
+  ['get_status','MONEYFY 브리지 연결, 체험 여부(demo), 앱 로그인, 데이터 준비, 동기화 진행 및 미반영 변경 여부 확인',[],[]],
   ['get_request_status','이전 변경 요청의 로컬 저장 및 동기화 상태를 request_id로 조회. 변경이나 재시도를 실행하지 않습니다.',['request_id'],['request_id']],
   ['search_transactions','기간, 자산 그룹, 종목·계좌, 티커, 유형으로 원장 거래를 검색합니다. 이체·환전은 양쪽 행을 함께 반환합니다. 다음 페이지는 next_offset을 사용하세요.',['from_date','to_date','asset_id','holding_id','symbol','transaction_type','limit','offset'],[]],
   ['get_transaction','event_id로 전체 거래와 각 원장 행을 조회합니다.',['event_id'],['event_id']],
@@ -39,8 +39,8 @@ const definitions = [
   ['get_data_issues','거래 중복 후보, 시세·환율의 누락 또는 오래된 값, 미동기화 거래를 읽기 전용으로 점검합니다.',['from_date','to_date','stale_after_days','limit'],[]],
   ['list_assets','실행 중인 MONEYFY 앱의 자산·보유 종목·현금 계좌와 ID 조회',[],[]],
   ['list_recent_transactions','실행 중인 앱의 최근 거래와 수정/삭제용 event_id 조회',['limit'],[]],
-  ['create_transaction','매수·매도·입금·출금·배당·이자 기록을 앱에 저장하고 Supabase로 동기화합니다. 수량·현금·평단은 앱 규칙으로 계산됩니다.',['request_id','holding_id','date','type','name','amount','quantity','fx_rate'],['request_id','holding_id','date','type','name','amount']],
-  ['transfer_cash','같은 통화의 현금 계좌 사이 이체 기록. 출금·입금 함께 처리 후 Supabase 동기화.',['request_id','source_holding_id','target_holding_id','date','name','amount'],['request_id','source_holding_id','target_holding_id','date','name','amount']],
+  ['create_transaction','매수·매도·입금·출금·배당·이자 기록을 앱 승인 후 기록합니다. 체험 모드는 서버 동기화 없이 메모리에만 저장합니다. 수량·현금·평단은 앱 규칙으로 계산됩니다.',['request_id','holding_id','date','type','name','amount','quantity','fx_rate'],['request_id','holding_id','date','type','name','amount']],
+  ['transfer_cash','같은 통화의 현금 계좌 사이 이체 기록. 출금·입금 양쪽 기록을 앱 승인 후 처리합니다.',['request_id','source_holding_id','target_holding_id','date','name','amount'],['request_id','source_holding_id','target_holding_id','date','name','amount']],
   ['exchange_cash','KRW/USD 환전 기록. 상대 통화 계좌는 앱 규칙으로 선택/생성됩니다.',['request_id','source_holding_id','date','name','amount','fx_rate'],['request_id','source_holding_id','date','name','amount','fx_rate']],
   ['update_transaction','기존 거래 수정. MONEYFY 앱에서 변경 내역을 승인해야 적용됩니다. 수정 결과의 event_id는 새 거래 ID입니다.',['request_id','event_id','date','name','amount','quantity','fx_rate'],['request_id','event_id']],
   ['delete_transaction','거래 전체 삭제. MONEYFY 앱에서 승인해야 적용됩니다. 이체·환전은 연결된 양쪽 내역을 함께 처리합니다.',['request_id','event_id'],['request_id','event_id']],
@@ -49,7 +49,7 @@ const definitions = [
   ['retry_sync','로컬 저장됐으나 Supabase 미반영인 요청의 동기화 재시도. 원래 request_id를 사용하고 새 거래를 생성하지 마세요.',['request_id'],['request_id']],
 ];
 const tools = definitions.map(([name,description,keys,required]) => ({name,description,inputSchema:{type:'object',properties:Object.fromEntries(keys.map(k=>[k,fields[k]])),required,additionalProperties:false},annotations:{readOnlyHint:name.startsWith('list_')||name.startsWith('get_')||name.startsWith('preview_')||name==='search_transactions',destructiveHint:name.startsWith('delete_')||name.startsWith('update_'),idempotentHint:true,openWorldHint:true}}));
-const protocolVersion = '2025-11-25';
+const protocolVersions = ['2025-11-25','2025-06-18','2025-03-26','2024-11-05'];
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 function validateArgs(definition, args, preview = false) {
@@ -82,6 +82,28 @@ function validateArgs(definition, args, preview = false) {
 }
 
 async function call(name, args) {
+  // The packaged client never falls back to another installation or dev account.
+  if (process.argv.includes('--app') || /[\\/]flutter_assets[\\/]/.test(root)) {
+    const path = process.platform === 'win32'
+      ? join(process.env.LOCALAPPDATA || join(homedir(), 'AppData', 'Local'), 'MONEYFY', 'mcp-session.json')
+      : join(homedir(), 'Library/Containers/com.example.moneyfy/Data/Documents/.moneyfy-mcp-session.json');
+    const session = await readFile(path, 'utf8').then(JSON.parse).catch(() => null);
+    if (!Number.isInteger(session?.port) || session.port < 1024 || session.port > 65535 ||
+        !/^[a-f0-9]{64}$/.test(session.token)) {
+      if (name === 'get_status') return bridgeUnavailable('bridge_config_missing');
+      throw new Error('My에서 MCP 연동을 누르세요.');
+    }
+    if (process.platform === 'win32') {
+      try {
+        if (!Number.isSafeInteger(session.pid) || session.pid <= 0) throw new Error();
+        process.kill(session.pid, 0);
+      } catch {
+        if (name === 'get_status') return bridgeUnavailable('bridge_unreachable');
+        throw new Error('MONEYFY의 My에서 MCP 연동을 다시 누르세요.');
+      }
+    }
+    return request(name, args, session.token, session.port, true);
+  }
   const configs = [{path: join(root, 'tools/moneyfy-mcp/.bridge.json'), installed: false}];
   if (process.platform === 'darwin') {
     configs.unshift({
@@ -101,8 +123,19 @@ async function call(name, args) {
   }
 
   for (const token of tokens) {
-    const response = await fetch('http://127.0.0.1:47831/mcp', {
-      method: 'POST',
+    const result = await request(name, args, token, 47831, false);
+    if (result !== null) return result;
+  }
+
+  if (name === 'get_status') {
+    return bridgeUnavailable(tokens.size ? 'bridge_auth_failed' : 'bridge_config_missing');
+  }
+  throw new Error('MONEYFY 브리지 설정을 확인할 수 없습니다. 설치된 앱을 열거나 개발용 MCP 모드로 실행하세요.');
+}
+
+async function request(name, args, token, port, app) {
+    const response = await fetch(`http://127.0.0.1:${port}/mcp`, {
+      method: 'POST', redirect: 'error',
       headers: {Authorization: 'Bearer ' + token, 'Content-Type': 'application/json'},
       body: JSON.stringify({operation: name, arguments: args}),
       signal: AbortSignal.timeout(name === 'get_status' ? 3000 : 120000),
@@ -110,17 +143,13 @@ async function call(name, args) {
     // The bridge rejects credentials before executing an operation.
     if (response.status === 403) {
       await response.body?.cancel();
-      continue;
+      if (!app) return null;
+      if (name === 'get_status') return bridgeUnavailable('bridge_auth_failed');
+      throw new Error('MONEYFY의 My에서 MCP 연동을 다시 누르세요.');
     }
     const result = await response.json();
     if (!response.ok) throw new Error(result.error ?? 'MONEYFY 오류 ' + response.status);
     return result;
-  }
-
-  if (name === 'get_status') {
-    return bridgeUnavailable(tokens.size ? 'bridge_auth_failed' : 'bridge_config_missing');
-  }
-  throw new Error('MONEYFY 브리지 설정을 확인할 수 없습니다. 설치된 앱을 열거나 개발용 MCP 모드로 실행하세요.');
 }
 
 function bridgeUnavailable(reason) {
@@ -172,7 +201,8 @@ lines.on('line', async line => {
     }
     initializing = true;
     return send({id, result: {
-      protocolVersion, capabilities: {tools: {}}, serverInfo: {name: 'moneyfy', version: '0.4.0'},
+      protocolVersion: protocolVersions.includes(params.protocolVersion) ? params.protocolVersion : protocolVersions[0],
+      capabilities: {tools: {}}, serverInfo: {name: 'moneyfy', version: '0.5.0'},
     }});
   }
   if (method === 'ping') return send({id, result: {}});
@@ -194,7 +224,7 @@ lines.on('line', async line => {
       return send({id, result: {content: [{type: 'text', text: JSON.stringify(bridgeUnavailable(reason))}]}});
     }
     if (cause.name === 'TimeoutError' && !tool.annotations.readOnlyHint && args?.request_id) {
-      message = '응답 시간이 초과됐습니다. 원래 request_id로 retry_sync를 호출해 결과를 확인하세요.';
+      message = '응답 시간이 초과됐습니다. 원래 request_id로 get_request_status를 호출해 결과를 확인하세요.';
     } else if (cause.cause?.code === 'ECONNREFUSED') {
       message = 'MONEYFY 앱의 브리지에 연결할 수 없습니다. 앱이 MCP 모드로 열려 있는지 확인하세요.';
     }

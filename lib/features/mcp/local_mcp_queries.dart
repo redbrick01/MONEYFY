@@ -189,6 +189,7 @@ class LocalMcpQueries {
   };
 
   Future<Map<String, dynamic>> dataIssues({
+    bool demo = false,
     String? from,
     String? to,
     required int staleAfterDays,
@@ -234,9 +235,11 @@ class LocalMcpQueries {
           variables: [...dateVariables, Variable.withInt(limit)],
         )
         .get();
-    final pendingRows = await db
-        .customSelect(
-          '''
+    final pendingRows = demo
+        ? const <QueryRow>[]
+        : await db
+              .customSelect(
+                '''
       SELECT e.id, $date AS date, e.title, e.kind, e.deleted_at
       FROM transaction_events e
       WHERE (e.dirty = 1 OR EXISTS (
@@ -245,9 +248,9 @@ class LocalMcpQueries {
       ORDER BY date DESC, e.id DESC
       LIMIT ?
       ''',
-          variables: [...dateVariables, Variable.withInt(limit)],
-        )
-        .get();
+                variables: [...dateVariables, Variable.withInt(limit)],
+              )
+              .get();
     final quoteRows = await db.customSelect('''
       SELECT h.id, h.name, h.symbol, h.currency_code, h.market_updated_at
       FROM holdings h JOIN assets a ON a.id = h.asset_id

@@ -16,9 +16,17 @@ class LocalMcpBridge {
     required this.sync,
     this.runtimeStatus,
     this.confirmChange,
+    this.demo = false,
+    this.onSaved,
+    this.authorize,
   }) : _queries = LocalMcpQueries(db);
 
+  final bool demo;
+  final void Function()? onSaved;
+  final Future<bool> Function()? authorize;
   final AppDatabase db;
+  int? get port => _server?.port;
+  bool _closed = false;
   final String? Function() userId;
   final Future<bool> Function(String user) sync;
   final ({bool loggedIn, bool loading, bool syncing}) Function()? runtimeStatus;
@@ -43,7 +51,10 @@ class LocalMcpBridge {
     unawaited(_serve(token));
   }
 
-  Future<void> close() async => _server?.close(force: true);
+  Future<void> close() async {
+    _closed = true;
+    await _server?.close(force: true);
+  }
 
   Future<void> _serve(String token) async {
     await for (final request in _server!) {
@@ -91,7 +102,11 @@ class LocalMcpBridge {
     String operation,
     Map<String, dynamic> args,
   ) async {
+    if (_closed) throw StateError('연결이 종료되었습니다.');
     if (operation == 'get_status') return _status();
+    if (authorize != null && !await authorize!()) {
+      throw StateError('MONEYFY에서 데이터 접근을 허용하지 않았습니다.');
+    }
     final user = userId();
     if (user == null) throw StateError('MONEYFY 앱에서 로그인하고 데이터 로딩을 완료하세요.');
     if (const {
@@ -125,11 +140,14 @@ class LocalMcpBridge {
   Future<Map<String, dynamic>> _status() => db.transaction(() async {
     final user = userId();
     final ownerMatches = user != null && await db.localDataOwner() == user;
-    final pending = ownerMatches ? await db.hasPendingSyncChanges() : null;
+    final pending = ownerMatches && !demo
+        ? await db.hasPendingSyncChanges()
+        : null;
     final ready = ownerMatches && userId() == user;
     final status = runtimeStatus?.call();
     return {
       'bridge_connected': true,
+      'demo': demo,
       'app_running': true,
       'logged_in': status?.loggedIn ?? userId() != null,
       'data_loading': status?.loading ?? false,
@@ -178,6 +196,7 @@ class LocalMcpBridge {
           throw ArgumentError('stale_after_days: 1..365');
         }
         return _queries.dataIssues(
+          demo: demo,
           from: from,
           to: to,
           staleAfterDays: days,
@@ -217,6 +236,14 @@ class LocalMcpBridge {
     if (result['invalidated'] == true) {
       return {'request_id': id, 'status': 'invalidated'};
     }
+    if (demo) {
+      return {
+        'request_id': id,
+        'status': 'demo_only',
+        'local_saved': true,
+        'supabase_synced': null,
+      };
+    }
     final hasEvidence = result['ledger_evidence'] != null;
     final synced =
         result['supabase_synced'] == true ||
@@ -242,7 +269,7 @@ class LocalMcpBridge {
   }
 
   Future<void> _checkAccount(String user) async {
-    if (await db.localDataOwner() != user || userId() != user) {
+    if (await db.localDataOwner() != user || _closed || userId() != user) {
       throw StateError('MONEYFY 앱에서 계정 확인과 데이터 로딩을 완료하세요.');
     }
   }
@@ -300,19 +327,27 @@ class LocalMcpBridge {
       'operation': operation,
       'arguments': {for (final key in keys) key: args[key]},
     });
-    Map<String, dynamic>? approvedPreview;
-    if (operation == 'update_transaction' ||
-        operation == 'delete_transaction') {
-      approvedPreview = await db.transaction(() async {
-        await _checkAccount(user);
-        return await _existingReceipt(user, requestId) == null
-            ? _preview(user, operation, args)
-            : null;
-      });
-      if (approvedPreview != null &&
-          await confirmChange?.call(approvedPreview) != true) {
-        throw StateError('MONEYFY 앱에서 거래 변경을 승인하지 않았습니다.');
+    if (demo && operation == 'retry_sync') {
+      throw StateError('체험 데이터는 서버에 동기화하지 않습니다.');
+    }
+    final approvedPreview = await db.transaction(() async {
+      await _checkAccount(user);
+      final receipt = await _existingReceipt(user, requestId);
+      if (operation == 'retry_sync') {
+        if (receipt == null) throw StateError('존재하지 않는 request_id입니다.');
+        _checkReceipt(receipt.result);
+        if (receipt.result['supabase_synced'] == true) return null;
+        return <String, dynamic>{
+          'operation': operation,
+          'request_id': requestId,
+        };
       }
+      if (receipt != null) return null;
+      return _preview(user, operation, args);
+    });
+    if (approvedPreview != null &&
+        await confirmChange?.call({...approvedPreview, 'demo': demo}) != true) {
+      throw StateError('MONEYFY 앱에서 변경을 승인하지 않았습니다.');
     }
     final result = await db.transaction(() async {
       await _checkAccount(user);
@@ -328,13 +363,10 @@ class LocalMcpBridge {
         return receipt.result;
       }
       if (operation == 'retry_sync') throw StateError('존재하지 않는 request_id입니다.');
-      if (operation == 'update_transaction' ||
-          operation == 'delete_transaction') {
-        if (approvedPreview == null) throw StateError('거래 변경 승인이 필요합니다.');
-        final current = await _preview(user, operation, args);
-        if (jsonEncode(current) != jsonEncode(approvedPreview)) {
-          throw StateError('승인 후 거래 또는 잔액이 바뀌었습니다. 내용을 다시 확인하세요.');
-        }
+      if (approvedPreview == null) throw StateError('거래 변경 승인이 필요합니다.');
+      final current = await _preview(user, operation, args);
+      if (jsonEncode(current) != jsonEncode(approvedPreview)) {
+        throw StateError('승인 후 거래 또는 잔액이 바뀌었습니다. 내용을 다시 확인하세요.');
       }
       final changed =
           operation == 'create_holding' || operation == 'create_cash_account'
@@ -364,7 +396,22 @@ class LocalMcpBridge {
       );
       return result;
     });
-    if (result['supabase_synced'] != true) {
+    await _checkAccount(user);
+    if (approvedPreview != null && operation != 'retry_sync') {
+      onSaved?.call();
+    }
+    if (demo) {
+      result.remove('ledger_evidence');
+      result.remove('holding_evidence');
+      return {
+        ...result,
+        'demo': true,
+        'supabase_synced': null,
+        'status': 'demo_only',
+        'message': '체험 데이터에만 반영했습니다. 서버 동기화 대상이 아닙니다.',
+      };
+    }
+    if (approvedPreview != null && result['supabase_synced'] != true) {
       var synced = false;
       try {
         await _checkAccount(user);
@@ -568,6 +615,17 @@ class LocalMcpBridge {
     try {
       return await db.transaction(() async {
         await _checkAccount(user);
+        if (operation == 'create_cash_account' ||
+            operation == 'create_holding') {
+          await _createHolding(operation, args);
+          final asset = await db.fetchAssetById(args['asset_id'] as int);
+          throw _PreviewRollback({
+            'operation': operation,
+            'approval_required': true,
+            'group': asset!.title,
+            'item': args,
+          });
+        }
         final before = await _holdings(validateBalances: false);
         final originalId = args['event_id'];
         final original = originalId is int
@@ -594,9 +652,7 @@ class LocalMcpBridge {
         // Drift rolls back the simulation, including related settlement legs.
         throw _PreviewRollback({
           'operation': operation,
-          'approval_required':
-              operation == 'update_transaction' ||
-              operation == 'delete_transaction',
+          'approval_required': true,
           'original': original,
           '_original_evidence': evidence,
           'proposed': draft,
