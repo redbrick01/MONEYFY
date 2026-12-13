@@ -1,3 +1,4 @@
+import 'package:moneyfy/features/demo/demo_controls.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:moneyfy/navigation/moneyfy_routes.dart';
@@ -414,6 +415,8 @@ class _LoginPageState extends State<LoginPage> {
                         child: const Text('회원가입'),
                       ),
                     ),
+                    SizedBox(height: context.spacing.md),
+                    DemoButton(enabled: !_isSubmitting),
                   ],
                 ),
               ),

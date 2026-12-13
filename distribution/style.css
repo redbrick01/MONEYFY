@@ -1104,3 +1104,19 @@ dialog p {
     --lift: 2px;
   }
 }
+
+.demo-note {
+  max-width: 870px;
+  margin: 18px auto 0;
+  padding: 20px 24px;
+  background: #e6efff;
+  border-radius: 18px;
+  text-align: left;
+}
+.demo-note strong {
+  color: #214fd5;
+}
+.demo-note p {
+  margin-top: 6px;
+  color: #39475d;
+}

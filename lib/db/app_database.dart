@@ -63,7 +63,23 @@ class AppDatabase extends _$AppDatabase {
 
   AppDatabase.forTesting(super.executor);
 
-  static final AppDatabase instance = AppDatabase._internal();
+  static final AppDatabase _personal = AppDatabase._internal();
+  static AppDatabase? _demo;
+
+  static AppDatabase get instance => _demo ?? _personal;
+  static bool get isDemo => _demo != null;
+
+  // A demo never opens the personal database or persists a user session.
+  AppDatabase.demo() : super(NativeDatabase.memory());
+
+  static AppDatabase? switchDemo(AppDatabase? next) {
+    if (next != null && identical(next, _personal)) {
+      throw ArgumentError('Cannot use the personal database for a demo');
+    }
+    final previous = _demo;
+    _demo = next;
+    return previous;
+  }
 
   @override
   int get schemaVersion => 43;

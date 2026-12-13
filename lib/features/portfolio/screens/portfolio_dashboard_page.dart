@@ -1,3 +1,5 @@
+import 'package:go_router/go_router.dart';
+import 'package:moneyfy/features/demo/demo_controls.dart';
 import 'package:moneyfy/utils/monthly_pivot.dart';
 import 'dart:async';
 import 'dart:ui' as ui;
@@ -47,36 +49,6 @@ enum _AssetSortOption {
   final String description;
 }
 
-List<AssetItem>? _dashboardAssetsCache;
-Future<List<AssetItem>>? _dashboardAssetsInFlight;
-
-void _invalidateDashboardAssetsCache() {
-  _dashboardAssetsCache = null;
-  _dashboardAssetsInFlight = null;
-}
-
-Future<List<AssetItem>> _loadDashboardAssets() async {
-  final cached = _dashboardAssetsCache;
-  if (cached != null) return cached;
-
-  final inFlight = _dashboardAssetsInFlight;
-  if (inFlight != null) return inFlight;
-
-  final future = AppDatabase.instance.fetchAssets();
-  _dashboardAssetsInFlight = future;
-  try {
-    final resolved = await future;
-    if (identical(_dashboardAssetsInFlight, future)) {
-      _dashboardAssetsCache = resolved;
-    }
-    return resolved;
-  } finally {
-    if (identical(_dashboardAssetsInFlight, future)) {
-      _dashboardAssetsInFlight = null;
-    }
-  }
-}
-
 class PortfolioDashboardPage extends StatefulWidget {
   const PortfolioDashboardPage({
     super.key,
@@ -100,7 +72,6 @@ class _PortfolioDashboardPageState extends State<PortfolioDashboardPage> {
 
   void _markChanged() {
     if (!mounted) return;
-    _invalidateDashboardAssetsCache();
     setState(() {
       _refreshTick++;
     });
@@ -174,6 +145,25 @@ class _PortfolioDashboardPageState extends State<PortfolioDashboardPage> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (AppDatabase.isDemo) ...[
+            SectionCard(
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '체험 중 · 예시 시세와 거래 내역',
+                      style: context.typography.meta,
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => context.go(MoneyfyRoutePaths.my),
+                    child: const Text('체험 관리'),
+                  ),
+                ],
+              ),
+            ),
+            SizedBox(height: context.spacing.sm),
+          ],
           _SummaryCard(refreshTick: _refreshTick, isRefreshing: _isRefreshing),
           SizedBox(height: context.spacing.xl),
           _AssetSectionBasePlate(
@@ -822,7 +812,7 @@ class _SummaryDashChip extends StatelessWidget {
 }
 
 Future<_SummaryCardData> _loadSummaryCardData() async {
-  final assets = await _loadDashboardAssets();
+  final assets = await AppDatabase.instance.fetchAssets();
   final items = assets
       .where((asset) => !asset.isHidden)
       .toList(growable: false);
@@ -1335,7 +1325,7 @@ class _AssetListCardState extends State<_AssetListCard> {
     }
 
     if (sortedItems.isEmpty) {
-      final isLoggedIn = AuthService.currentUser != null;
+      final isLoggedIn = AuthService.currentUser != null || AppDatabase.isDemo;
       if (!isLoggedIn) {
         return LayoutBuilder(
           builder: (context, constraints) {
@@ -1384,6 +1374,8 @@ class _AssetListCardState extends State<_AssetListCard> {
                             onPressed: () => widget.onCreateAsset(),
                             expand: true,
                           ),
+                          SizedBox(height: context.spacing.sm),
+                          const DemoButton(),
                         ],
                       ),
                     ),

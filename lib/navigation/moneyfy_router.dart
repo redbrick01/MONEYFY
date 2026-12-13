@@ -1,3 +1,4 @@
+import 'package:moneyfy/db/app_database.dart';
 import 'package:moneyfy/features/portfolio/screens/daily_records_page.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -26,6 +27,11 @@ GoRouter buildMoneyfyRouter({
     initialLocation: initialLocation,
     redirect: (_, state) {
       final path = state.uri.path;
+      if (AppDatabase.isDemo &&
+          (path == MoneyfyRoutePaths.login ||
+              path == MoneyfyRoutePaths.signup)) {
+        return MoneyfyRoutePaths.my;
+      }
       if (path == '/statistics' ||
           path == '/analysis' ||
           path.startsWith('/analysis/')) {

@@ -1,3 +1,4 @@
+import 'package:moneyfy/features/demo/demo_controls.dart';
 import 'package:moneyfy/features/account/widgets/app_update_setting.dart';
 import 'package:moneyfy/features/account/widgets/monthly_pivot_setting.dart';
 import 'package:moneyfy/utils/monthly_pivot.dart';
@@ -62,10 +63,13 @@ class _MyPageBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final updateSetting = AppUpdateSetting(isActive: isActive);
+    if (AppDatabase.isDemo) return const DemoSettings();
     if (!AuthService.isConfigured) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          const DemoButton(),
+          SizedBox(height: context.spacing.sectionGap),
           StatusCard(
             icon: AppIconName.settings,
             title: '동기화 설정이 필요해요',
@@ -107,6 +111,8 @@ class _MyPageBody extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const _LoggedOutView(),
+              SizedBox(height: context.spacing.sm),
+              const DemoButton(),
               SizedBox(height: context.spacing.sectionGap),
               updateSetting,
             ],

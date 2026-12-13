@@ -1,3 +1,4 @@
+import 'package:moneyfy/features/demo/demo_session.dart';
 import 'package:json_annotation/json_annotation.dart';
 import 'package:moneyfy/db/app_database.dart';
 import 'package:moneyfy/features/auth/services/auth_service.dart';
@@ -9,9 +10,11 @@ Future<List<CompanyNewsSummaryItem>> fetchHoldingNews({
   String? symbol,
 }) async {
   final db = AppDatabase.instance;
+  final demo = AppDatabase.isDemo && owner == DemoSession.owner;
   Future<bool> sameAccount() async =>
       await db.localDataOwner() == owner &&
-      AuthService.currentUser?.id == owner;
+      identical(db, AppDatabase.instance) &&
+      (demo || AuthService.currentUser?.id == owner);
 
   if (!await sameAccount()) throw StateError('계정을 확인해 주세요.');
   final visible = await db.fetchVisibleHoldingSymbolAssetTypes();
@@ -22,6 +25,32 @@ Future<List<CompanyNewsSummaryItem>> fetchHoldingNews({
   );
   if (visible.isEmpty) return const [];
   if (!await sameAccount()) throw StateError('계정이 변경됐어요.');
+  if (demo) {
+    const examples = {
+      '005930': ('삼성전자, 메모리 수요 증가', '서버용 메모리 주문이 늘며 다음 분기 생산 계획을 확대했습니다.'),
+      'AAPL': ('애플, 구독 서비스 확대', '신규 구독 서비스가 추가되면서 서비스 부문의 매출 비중이 높아졌습니다.'),
+      'MSFT': ('마이크로소프트, 클라우드 투자', '기업 고객의 수요 증가에 맞춰 데이터센터를 확장할 계획입니다.'),
+      'NVDA': ('엔비디아, 신제품 공개', '새 연산 장치를 선보이며 다음 분기부터 공급을 시작할 예정입니다.'),
+      'BTC': ('비트코인 거래량 증가', '주요 거래소에서 주말 거래량이 늘었습니다.'),
+      'ETH': ('이더리움 네트워크 업데이트', '거래 처리 비용을 낮추기 위한 업데이트 일정이 공개됐습니다.'),
+    };
+    return [
+      for (final entry in examples.entries)
+        if (visible.containsKey(entry.key))
+          CompanyNewsSummaryItem(
+            symbol: entry.key,
+            assetType: visible[entry.key],
+            found: true,
+            newsCount: 1,
+            summary: {
+              'company_summary': entry.value.$1,
+              'issues': [
+                {'title': entry.value.$1, 'summary': entry.value.$2},
+              ],
+            },
+          ),
+    ];
+  }
   final response = await AuthService.client.functions
       .invoke('get-user-company-news-summaries')
       .timeout(const Duration(seconds: 12));

@@ -27,7 +27,7 @@ class SyncService {
   String? _inFlightRefreshUserId;
 
   bool get canSync =>
-      AuthService.isInitialized && AuthService.currentUser != null;
+      !AppDatabase.isDemo && AuthService.isInitialized && AuthService.currentUser != null;
 
   bool get isSyncing => _isSyncing || _isPullingCoreData || _isPullingSnapshots;
 

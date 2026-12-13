@@ -1,6 +1,28 @@
+import 'package:moneyfy/db/app_database.dart';
 import 'package:moneyfy/features/auth/services/auth_service.dart';
 
 Future<MarketNewsSummaryResponse> fetchMarketReport() async {
+  if (AppDatabase.isDemo) {
+    return const MarketNewsSummaryResponse(
+      category: 'general',
+      found: true,
+      newsCount: 2,
+      summary: {
+        'market_summary':
+            '반도체와 기술주가 강세를 보였습니다. 달러 환율도 움직이면서 해외 자산의 원화 평가액이 달라졌습니다.',
+        'issues': [
+          {
+            'title': '반도체 업종 강세',
+            'summary': '데이터센터 투자 확대 소식에 반도체 관련 종목이 올랐습니다.',
+          },
+          {
+            'title': '원달러 환율 변동',
+            'summary': '원화가 강세를 보이며 달러 자산의 원화 환산액이 줄었습니다.',
+          },
+        ],
+      },
+    );
+  }
   final response = await AuthService.client.functions
       .invoke('get-market-news-summary', body: {'category': 'general'})
       .timeout(const Duration(seconds: 12));

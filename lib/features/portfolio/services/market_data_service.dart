@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:drift/drift.dart' show Variable;
 import 'package:async/async.dart' show AsyncCache;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -31,6 +32,7 @@ class MarketRefreshResult {
   final bool serverReadFailed;
 
   String get message {
+    if (AppDatabase.isDemo) return '체험에서는 예시 시세와 환율을 사용해요.';
     final failed = total - updated - unresolvedExchanges;
     return [
       if (total == 0)
@@ -196,6 +198,11 @@ class MarketDataService {
   final _storedPrices = StoredPriceReads();
 
   Future<MarketRefreshResult> refreshAllMarketData({bool automatic = false}) {
+    if (AppDatabase.isDemo) {
+      return Future.value(const MarketRefreshResult(
+        total: 0, updated: 0, unresolvedExchanges: 0, fxUpdated: false,
+      ));
+    }
     final userId = AuthService.currentUser?.id;
     final key = (userId, automatic);
     final generation = _cacheGeneration;
@@ -384,6 +391,7 @@ class MarketDataService {
   }
 
   Future<double?> refreshUsdKrwRate() async {
+    if (AppDatabase.isDemo) return AppDatabase.instance.fetchLatestExchangeRate();
     if (_config.usdKrwRateUrl.isEmpty) {
       _log('USD/KRW rate refresh skipped: url missing');
       return null;
@@ -448,6 +456,26 @@ class MarketDataService {
     required DateTime through,
     bool Function()? isCancelled,
   }) async {
+    if (AppDatabase.isDemo) {
+      final rows = await AppDatabase.instance.customSelect('''
+        SELECT s.snapshot_date AS day,
+               h.total_valuation_amount / h.quantity /
+                 CASE WHEN h.currency_code = 'USD' THEN s.exchange_rate ELSE 1 END AS price
+        FROM daily_portfolio_snapshot_holding_items h
+        JOIN daily_portfolio_snapshots s ON s.id = h.snapshot_id
+        WHERE h.holding_symbol = ? AND h.currency_code = ? AND h.quantity > 0
+          AND s.snapshot_date BETWEEN ? AND ?
+        GROUP BY s.snapshot_date ORDER BY s.snapshot_date
+      ''',variables:[
+        Variable.withString(holding.symbol),
+        Variable.withString(holding.currencyCode),
+        Variable.withString(from.toIso8601String().substring(0,10)),
+        Variable.withString(through.toIso8601String().substring(0,10)),
+      ]).get();
+      return [for (final row in rows)
+        HoldingDailyClose(date:DateTime.parse("${row.read<String>('day')}T00:00:00Z"),price:row.read<double>('price')),
+      ];
+    }
     if (!supportsPriceHistory(holding) || through.isBefore(from)) {
       return const [];
     }
@@ -607,6 +635,7 @@ class MarketDataService {
     HoldingItem holding, {
     QuoteRead policy = QuoteRead.normal,
   }) async {
+    if (AppDatabase.isDemo) return HoldingMarketSnapshot.fallback(holding);
     if (policy == QuoteRead.cachedOnly &&
         (!_useServerPrices || AuthService.currentUser == null)) {
       return HoldingMarketSnapshot.fallback(holding);

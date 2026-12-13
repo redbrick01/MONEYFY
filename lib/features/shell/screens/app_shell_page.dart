@@ -1,7 +1,9 @@
+import 'package:moneyfy/features/demo/demo_controls.dart';
 import 'package:moneyfy/utils/monthly_pivot.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show AuthChangeEvent;
 import 'package:go_router/go_router.dart';
 
 import 'package:moneyfy/design_system/context_extensions.dart';
@@ -92,12 +94,15 @@ class _AppShellPageState extends State<AppShellPage>
     AppDataLifecycleService.state.addListener(_handleAppDataLifecycleChanged);
     _syncDisplayCurrencySettings();
     _authSubscription = AuthService.authStateChanges.listen((authState) {
+      if (AppDatabase.isDemo) return;
       final pivotDay = MonthlyPivot.current.day;
       if (mounted && pivotDay != _monthlyPivotDay) {
         _monthlyPivotDay = pivotDay;
         setState(() => _dataRefreshTick++);
       }
       if (authState.session == null) {
+        // StartupGate has already protected any existing owner on cold start.
+        if (authState.event == AuthChangeEvent.initialSession) return;
         AppDataLifecycleService.beginReplacement(
           message: '다시 로그인하면 저장된 데이터를 확인할 수 있어요.',
         );
@@ -219,7 +224,7 @@ class _AppShellPageState extends State<AppShellPage>
   }
 
   Future<void> _runPollingCycle() async {
-    if (_isPolling) return;
+    if (_isPolling || AppDatabase.isDemo) return;
 
     _isPolling = true;
     try {
@@ -235,7 +240,9 @@ class _AppShellPageState extends State<AppShellPage>
   }
 
   Future<void> _refreshRemoteData({required String reason}) async {
-    if (AppDataLifecycleService.state.value.isReplacing) return;
+    if (AppDatabase.isDemo || AppDataLifecycleService.state.value.isReplacing) {
+      return;
+    }
     final userId = AuthService.currentUser?.id;
     if (userId == null) return;
     const startupWindow = Duration(seconds: 2);
@@ -441,6 +448,10 @@ class _AccountDataReplacementPage extends StatelessWidget {
                       ),
                     ),
                     SizedBox(height: context.spacing.md),
+                    if (title == '홈' && AuthService.currentUser == null) ...[
+                      const DemoButton(),
+                      SizedBox(height: context.spacing.sm),
+                    ],
                     Text(
                       message,
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(

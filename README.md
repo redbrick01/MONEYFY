@@ -7,6 +7,12 @@ MONEYFY는 여러 계좌에 흩어진 현금과 투자 자산을 한눈에 보�
 [![Flutter CI](https://github.com/redbrick01/MONEYFY/actions/workflows/flutter-ci.yml/badge.svg?branch=main)](https://github.com/redbrick01/MONEYFY/actions/workflows/flutter-ci.yml)
 [![Release](https://img.shields.io/github/v/release/redbrick01/MONEYFY?label=release)](https://github.com/redbrick01/MONEYFY/releases/latest)
 
+## 회원가입 없이 체험하기
+
+앱을 설치한 뒤 빈 홈 화면이나 **My → 체험 계정으로 시작하기**를 선택하세요. 6개월간의 예시 투자 내역을 바탕으로 거래를 추가하고 목표 비중을 바꿔 볼 수 있습니다.
+
+체험용 시세와 뉴스는 예시입니다. **My → 체험 데이터 초기화**로 처음 상태를 복원할 수 있습니다. 체험 중 변경한 내용은 서버에 저장되지 않으며 체험을 종료하거나 앱을 완전히 닫으면 사라집니다.
+
 ## 개발 동기
 
 자산관리 앱은 많지만, 부가 기능이 많고 메뉴가 복잡해 정작 내 자산이 어디에 얼마나 있는지 파악하기 어려웠습니다. MONEYFY를 만들면서 가장 중요하게 생각한 건 단순함이었습니다. 여러 메뉴를 오가지 않고도 총자산과 자산 구성을 한눈에 볼 수 있도록 화면을 설계했습니다.
